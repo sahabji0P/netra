@@ -167,7 +167,7 @@ is included in your usage totals automatically. **Antigravity limits** are on
 by default (Settings turns them off): Netra reads the `agy` OAuth token from the
 macOS Keychain (service `"gemini"`, account `"antigravity"`) via
 `/usr/bin/security` and queries Google's Cloud Code internal API, which Google
-does not document, for quota buckets and tier. The token lasts about an hour and
+does not document, for the 5-hour and weekly limit of each model group (`retrieveUserQuotaSummary`; groups you have not used yet stay hidden) and the tier. The token lasts about an hour and
 only `agy` refreshes it, so when it has expired Netra runs `agy models` (found
 in `~/.local/bin`, Homebrew paths, or `NETRA_AGY`; at most once every 10
 minutes, 20 second timeout) to let agy refresh its own sign-in, then reads the

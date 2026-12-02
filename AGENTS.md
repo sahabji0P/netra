@@ -44,7 +44,7 @@ instructions.
   Code's `antigravity-acp` directories via `ANTIGRAVITY_DATA_DIR`, and
   `AntigravityQuotaFetcher` reads the Keychain item with service `gemini` and
   account `antigravity` (`QuietSecurityRead`), and queries Google's Cloud Code
-  internal API with it. When the token is expired it runs the agy CLI's own
+  internal API with it (`:retrieveUserQuotaSummary` gives each model group's 5-hour and weekly windows, with `:fetchAvailableModels` as the fallback). When the token is expired it runs the agy CLI's own
   `models` command (throttled to once per 10 minutes) so agy refreshes it. `JSONValue.swift` holds the shared
   lenient JSON/ISO-date readers.
 - `LimitSummary.swift` normalizes every provider's limit windows (and the

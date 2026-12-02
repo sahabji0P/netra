@@ -225,19 +225,47 @@ enum AntigravityQuotaFetcher {
             }
         }
 
-        let modelsData: Data
-        do {
-            modelsData = try await env.post(":fetchAvailableModels", credentials.accessToken)
-        } catch AntigravityQuotaError.http(401) {
-            invalidateCachedCredentials()
-            guard !refreshed else { throw AntigravityQuotaError.http(401) }
-            credentials = try await credentialsAfterAgyRefresh(env, allowingPrompt: allowingPrompt, now: now)
+        /// One data call with the agy-assisted retry on a 401 (at most once).
+        func call(_ suffix: String) async throws -> Data {
             do {
-                modelsData = try await env.post(":fetchAvailableModels", credentials.accessToken)
+                return try await env.post(suffix, credentials.accessToken)
             } catch AntigravityQuotaError.http(401) {
                 invalidateCachedCredentials()
-                throw AntigravityQuotaError.http(401)
+                guard !refreshed else { throw AntigravityQuotaError.http(401) }
+                refreshed = true
+                credentials = try await credentialsAfterAgyRefresh(env, allowingPrompt: allowingPrompt, now: now)
+                do {
+                    return try await env.post(suffix, credentials.accessToken)
+                } catch AntigravityQuotaError.http(401) {
+                    invalidateCachedCredentials()
+                    throw AntigravityQuotaError.http(401)
+                }
             }
+        }
+
+        // Primary: the quota summary (5-hour and weekly windows per model
+        // group). Any failure or an empty answer falls back to the per-model
+        // quota of fetchAvailableModels, which only shows the 5-hour bucket.
+        var summaryData: Data?
+        do {
+            let data = try await call(":retrieveUserQuotaSummary")
+            if !summaryWindows(fromSummary: data).isEmpty { summaryData = data }
+        } catch {
+            log.error("antigravity quota summary unavailable, using per-model quota")
+        }
+        let modelsData = summaryData == nil ? try await call(":fetchAvailableModels") : nil
+
+        func parse(_ codeAssist: Data?) throws -> AntigravityQuota {
+            if let summaryData {
+                return try quota(
+                    fromSummary: summaryData, codeAssist: codeAssist,
+                    accountKey: credentials.accountKey, now: now
+                )
+            }
+            return try quota(
+                fromModels: modelsData ?? Data(), codeAssist: codeAssist,
+                accountKey: credentials.accountKey, now: now
+            )
         }
 
         let accountKey = credentials.accountKey
@@ -251,19 +279,13 @@ enum AntigravityQuotaFetcher {
         }
 
         if cachedPlan.hit {
-            var parsed = try quota(
-                fromModels: modelsData, codeAssist: nil,
-                accountKey: credentials.accountKey, now: now
-            )
+            var parsed = try parse(nil)
             parsed.planType = cachedPlan.plan
             return parsed
         }
 
         let codeAssistData = try? await env.post(":loadCodeAssist", credentials.accessToken)
-        let parsed = try quota(
-            fromModels: modelsData, codeAssist: codeAssistData,
-            accountKey: credentials.accountKey, now: now
-        )
+        let parsed = try parse(codeAssistData)
         if codeAssistData != nil {
             planCache.withLock {
                 $0 = (accountKey: accountKey, plan: parsed.planType, fetchedAt: now)
@@ -291,6 +313,96 @@ enum AntigravityQuotaFetcher {
             throw AntigravityQuotaError.http(http.statusCode)
         }
         return data
+    }
+
+    // MARK: - Quota summary parser
+
+    /// `:retrieveUserQuotaSummary`: groups of models that share a 5-hour and a
+    /// weekly limit. Groups come out Gemini first, then in response order;
+    /// inside a group the short window comes first. A group whose buckets are
+    /// all untouched (remaining fraction 1) is dropped so the card shows only
+    /// real usage, unless every group is untouched, when the first one stays
+    /// so the card is not empty. Unknown keys (e.g. `bankedResets`) are ignored.
+    static func summaryWindows(fromSummary data: Data) -> [QuotaWindow] {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let rawGroups = root["groups"] as? [[String: Any]] else { return [] }
+
+        struct Group { var windows: [QuotaWindow]; var touched: Bool; var isGemini: Bool }
+        var groups: [Group] = []
+        for raw in rawGroups {
+            let name = groupName(JSONValue.string(raw["displayName"]))
+            var windows: [QuotaWindow] = []
+            var touched = false
+            for bucket in raw["buckets"] as? [[String: Any]] ?? [] {
+                let reset = JSONValue.string(bucket["resetTime"]).flatMap(ISODate.parse)
+                guard let remaining = JSONValue.number(bucket["remainingFraction"])
+                    ?? (reset != nil ? 0.0 : nil) else { continue }
+                let clamped = min(max(remaining, 0), 1)
+                if clamped < 1 { touched = true }
+                let kind = JSONValue.string(bucket["window"])
+                windows.append(QuotaWindow(
+                    label: "\(name) · \(windowName(kind))",
+                    usedPercent: (1 - clamped) * 100,
+                    resetsAt: reset,
+                    durationSeconds: kind.flatMap(windowSeconds)
+                ))
+            }
+            guard !windows.isEmpty else { continue }
+            windows.sort { ($0.durationSeconds ?? .infinity) < ($1.durationSeconds ?? .infinity) }
+            groups.append(Group(windows: windows, touched: touched, isGemini: name.lowercased().contains("gemini")))
+        }
+        groups = groups.filter(\.isGemini) + groups.filter { !$0.isGemini }
+        let shown = groups.filter(\.touched)
+        return (shown.isEmpty ? Array(groups.prefix(1)) : shown).flatMap(\.windows)
+    }
+
+    static func quota(
+        fromSummary data: Data,
+        codeAssist codeAssistData: Data?,
+        accountKey: String?,
+        now: Date = .now
+    ) throws -> AntigravityQuota {
+        let windows = summaryWindows(fromSummary: data)
+        guard !windows.isEmpty else { throw AntigravityQuotaError.decoding }
+        return AntigravityQuota(
+            windows: windows,
+            planType: codeAssistData.flatMap(planType(fromCodeAssist:)),
+            fetchedAt: now,
+            accountKey: accountKey
+        )
+    }
+
+    /// "Gemini Models" -> "Gemini", "Claude and GPT models" -> "Claude & GPT".
+    private static func groupName(_ displayName: String?) -> String {
+        var name = displayName?.trimmingCharacters(in: .whitespaces) ?? ""
+        for suffix in [" Models", " models"] where name.hasSuffix(suffix) {
+            name = String(name.dropLast(suffix.count))
+        }
+        name = name.replacingOccurrences(of: " and ", with: " & ")
+        return name.isEmpty ? "Antigravity" : name
+    }
+
+    private static func windowName(_ kind: String?) -> String {
+        guard let kind, !kind.isEmpty else { return "limit" }
+        let lower = kind.lowercased()
+        if lower == "weekly" || lower == "daily" { return lower.prefix(1).uppercased() + lower.dropFirst() }
+        return lower
+    }
+
+    /// "5h" -> 18000, "weekly" -> 604800, "daily" -> 86400, "24h", "7d"; else nil.
+    static func windowSeconds(_ kind: String) -> Double? {
+        let lower = kind.lowercased()
+        switch lower {
+        case "weekly", "week": return 7 * 86400
+        case "daily", "day": return 86400
+        default: break
+        }
+        guard let unit = lower.last, let count = Double(lower.dropLast()), count > 0 else { return nil }
+        switch unit {
+        case "h": return count * 3600
+        case "d": return count * 86400
+        default: return nil
+        }
     }
 
     // MARK: - Pure Parser

@@ -19,7 +19,8 @@ final class AntigravityLiveProbe: XCTestCase {
         print("ANTIGRAVITY plan=\(quota.planType ?? "-") windows=\(quota.windows.count)")
         for window in quota.windows {
             let reset = window.resetsAt.map { ISO8601DateFormatter().string(from: $0) } ?? "-"
-            print("  \(window.label): \(String(format: "%.1f", window.usedPercent))% used, resets \(reset)")
+            let length = window.durationSeconds.map { "\(Int($0))s" } ?? "-"
+            print("  \(window.label): \(String(format: "%.1f", window.usedPercent))% used, duration \(length), resets \(reset)")
         }
         XCTAssertFalse(quota.windows.isEmpty)
     }

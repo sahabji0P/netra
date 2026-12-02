@@ -201,6 +201,7 @@ final class AntigravityQuotaTests: XCTestCase {
         private var _posts: [String] = []
         private var _tokens: [String] = []
         var failFirstModelsWith401 = false
+        var summaryFails = false
         private var failed = false
 
         init(keychain: Data?) { _keychain = keychain }
@@ -213,7 +214,7 @@ final class AntigravityQuotaTests: XCTestCase {
         func record(_ suffix: String, _ token: String) -> Bool {
             lock.lock(); defer { lock.unlock() }
             _posts.append(suffix); _tokens.append(token)
-            if failFirstModelsWith401, suffix == ":fetchAvailableModels", !failed {
+            if failFirstModelsWith401, suffix == ":retrieveUserQuotaSummary", !failed {
                 failed = true
                 return false
             }
@@ -230,11 +231,18 @@ final class AntigravityQuotaTests: XCTestCase {
     ) throws -> AntigravityQuotaFetcher.Environment {
         let models = try fixture("antigravity-available-models.json")
         let codeAssist = try fixture("antigravity-load-code-assist.json")
+        let summary = try fixture("antigravity-quota-summary.json")
         return AntigravityQuotaFetcher.Environment(
             readKeychain: { _ in box.keychain },
             post: { suffix, token in
                 if !box.record(suffix, token) { throw AntigravityQuotaError.http(401) }
-                return suffix == ":fetchAvailableModels" ? models : codeAssist
+                switch suffix {
+                case ":retrieveUserQuotaSummary":
+                    if box.summaryFails { throw AntigravityQuotaError.http(500) }
+                    return summary
+                case ":fetchAvailableModels": return models
+                default: return codeAssist
+                }
             },
             refresher: refresher
         )
@@ -263,7 +271,7 @@ final class AntigravityQuotaTests: XCTestCase {
         )
 
         XCTAssertEqual(runs.value, 1)
-        XCTAssertEqual(quota.windows.map(\.label), ["Gemini"])
+        XCTAssertEqual(quota.windows.map(\.label), ["Gemini · 5h", "Gemini · Weekly"])
         XCTAssertEqual(Set(box.tokens), ["fresh-synthetic"], "the stale token is never sent")
     }
 
@@ -331,5 +339,81 @@ final class AntigravityQuotaTests: XCTestCase {
             XCTAssertEqual(error as? AntigravityQuotaError, .noCredentials)
         }
         XCTAssertEqual(runs.value, 0)
+    }
+
+    // MARK: - Quota summary
+
+    func testSummaryMapsGeminiWindowsWithDurationsAndDropsUntouchedGroup() throws {
+        let quota = try AntigravityQuotaFetcher.quota(
+            fromSummary: try fixture("antigravity-quota-summary.json"),
+            codeAssist: try fixture("antigravity-load-code-assist.json"),
+            accountKey: nil, now: now
+        )
+        XCTAssertEqual(quota.planType, "Google AI Pro")
+        XCTAssertEqual(quota.windows.map(\.label), ["Gemini · 5h", "Gemini · Weekly"])
+        XCTAssertEqual(quota.windows.map(\.durationSeconds), [18000, 604800])
+        XCTAssertEqual(quota.windows[0].usedPercent, 3.119946, accuracy: 0.0001)
+        XCTAssertEqual(quota.windows[1].usedPercent, 8.121336, accuracy: 0.0001)
+        XCTAssertEqual(quota.windows[0].resetsAt, ISODate.parse("2026-12-02T17:31:53Z"))
+    }
+
+    func testSummaryShowsOtherGroupOnceTouchedAndKeepsGeminiFirst() throws {
+        let json = #"""
+        {"groups":[
+         {"displayName":"Claude and GPT models","buckets":[
+           {"window":"weekly","resetTime":"2026-12-09T16:48:37Z","remainingFraction":0.5},
+           {"window":"5h","resetTime":"2026-12-02T21:48:37Z","remainingFraction":0.75}]},
+         {"displayName":"Gemini Models","buckets":[
+           {"window":"weekly","resetTime":"2026-12-08T18:32:49Z","remainingFraction":0.9},
+           {"window":"5h","resetTime":"2026-12-02T17:31:53Z","remainingFraction":1}]}]}
+        """#
+        let windows = AntigravityQuotaFetcher.summaryWindows(fromSummary: Data(json.utf8))
+        XCTAssertEqual(windows.map(\.label), ["Gemini · 5h", "Gemini · Weekly", "Claude & GPT · 5h", "Claude & GPT · Weekly"])
+    }
+
+    func testSummaryKeepsFirstGroupWhenEverythingIsUntouched() {
+        let json = #"""
+        {"groups":[
+         {"displayName":"Claude and GPT models","buckets":[{"window":"5h","resetTime":"2026-12-02T21:48:37Z","remainingFraction":1}]},
+         {"displayName":"Gemini Models","buckets":[{"window":"5h","resetTime":"2026-12-02T17:31:53Z","remainingFraction":1}]}]}
+        """#
+        let windows = AntigravityQuotaFetcher.summaryWindows(fromSummary: Data(json.utf8))
+        XCTAssertEqual(windows.map(\.label), ["Gemini · 5h"], "Gemini sorts first, so it is the one kept")
+    }
+
+    func testWindowSecondsParsing() {
+        XCTAssertEqual(AntigravityQuotaFetcher.windowSeconds("5h"), 18000)
+        XCTAssertEqual(AntigravityQuotaFetcher.windowSeconds("weekly"), 604800)
+        XCTAssertEqual(AntigravityQuotaFetcher.windowSeconds("daily"), 86400)
+        XCTAssertEqual(AntigravityQuotaFetcher.windowSeconds("24h"), 86400)
+        XCTAssertNil(AntigravityQuotaFetcher.windowSeconds("fortnightly"))
+    }
+
+    func testFetchFallsBackToPerModelQuotaWhenSummaryFails() async throws {
+        AntigravityQuotaFetcher.resetCachesForTesting()
+        defer { AntigravityQuotaFetcher.resetCachesForTesting() }
+        let box = Box(keychain: credentialPayload(token: "ok-synthetic", expiry: "2026-12-01T21:00:00Z"))
+        box.summaryFails = true
+        let quota = try await AntigravityQuotaFetcher.fetch(
+            now: now, environment: try environment(box: box, refresher: .init { })
+        )
+        XCTAssertEqual(quota.windows.map(\.label), ["Gemini"])
+        XCTAssertNil(quota.windows[0].durationSeconds)
+        XCTAssertEqual(box.posts.prefix(2), [":retrieveUserQuotaSummary", ":fetchAvailableModels"])
+    }
+
+    func testMenuBarSessionAndWeeklyPickGeminiWindows() throws {
+        let quota = try AntigravityQuotaFetcher.quota(
+            fromSummary: try fixture("antigravity-quota-summary.json"),
+            codeAssist: nil, accountKey: nil, now: now
+        )
+        let limits = ProviderLimits(
+            agent: "antigravity", plan: nil, source: "Reported by Google",
+            observedAt: now, windows: quota.windows
+        )
+        XCTAssertEqual(MenuBarLabelModel.sessionWindow(limits)?.label, "Gemini · 5h")
+        XCTAssertEqual(MenuBarLabelModel.weeklyWindow(limits)?.label, "Gemini · Weekly")
+        XCTAssertEqual(limits.iconWindows?.top.label, "Gemini · 5h")
+        XCTAssertEqual(limits.iconWindows?.bottom?.label, "Gemini · Weekly")
     }
 }
