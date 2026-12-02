@@ -323,15 +323,18 @@ enum AntigravityQuotaFetcher {
     /// all untouched (remaining fraction 1) is dropped so the card shows only
     /// real usage, unless every group is untouched, when the first one stays
     /// so the card is not empty. Unknown keys (e.g. `bankedResets`) are ignored.
+    /// Labels fit the popover's narrow label column: one group uses Claude's
+    /// raw labels ("5h", "weekly"); several prefix the group's first word
+    /// ("Gemini 5h", "Claude Wk").
     static func summaryWindows(fromSummary data: Data) -> [QuotaWindow] {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let rawGroups = root["groups"] as? [[String: Any]] else { return [] }
 
-        struct Group { var windows: [QuotaWindow]; var touched: Bool; var isGemini: Bool }
+        struct Group { var name: String; var windows: [(kind: String?, window: QuotaWindow)]; var touched: Bool; var isGemini: Bool }
         var groups: [Group] = []
         for raw in rawGroups {
             let name = groupName(JSONValue.string(raw["displayName"]))
-            var windows: [QuotaWindow] = []
+            var windows: [(kind: String?, window: QuotaWindow)] = []
             var touched = false
             for bucket in raw["buckets"] as? [[String: Any]] ?? [] {
                 let reset = JSONValue.string(bucket["resetTime"]).flatMap(ISODate.parse)
@@ -340,20 +343,28 @@ enum AntigravityQuotaFetcher {
                 let clamped = min(max(remaining, 0), 1)
                 if clamped < 1 { touched = true }
                 let kind = JSONValue.string(bucket["window"])
-                windows.append(QuotaWindow(
-                    label: "\(name) · \(windowName(kind))",
+                windows.append((kind, QuotaWindow(
+                    label: "",
                     usedPercent: (1 - clamped) * 100,
                     resetsAt: reset,
                     durationSeconds: kind.flatMap(windowSeconds)
-                ))
+                )))
             }
             guard !windows.isEmpty else { continue }
-            windows.sort { ($0.durationSeconds ?? .infinity) < ($1.durationSeconds ?? .infinity) }
-            groups.append(Group(windows: windows, touched: touched, isGemini: name.lowercased().contains("gemini")))
+            windows.sort { ($0.window.durationSeconds ?? .infinity) < ($1.window.durationSeconds ?? .infinity) }
+            groups.append(Group(name: name, windows: windows, touched: touched, isGemini: name.lowercased().contains("gemini")))
         }
         groups = groups.filter(\.isGemini) + groups.filter { !$0.isGemini }
-        let shown = groups.filter(\.touched)
-        return (shown.isEmpty ? Array(groups.prefix(1)) : shown).flatMap(\.windows)
+        let touched = groups.filter(\.touched)
+        let shown = touched.isEmpty ? Array(groups.prefix(1)) : touched
+        let prefixed = shown.count > 1
+        return shown.flatMap { group in
+            group.windows.map { entry in
+                var window = entry.window
+                window.label = windowLabel(entry.kind, group: prefixed ? group.name : nil)
+                return window
+            }
+        }
     }
 
     static func quota(
@@ -382,11 +393,27 @@ enum AntigravityQuotaFetcher {
         return name.isEmpty ? "Antigravity" : name
     }
 
-    private static func windowName(_ kind: String?) -> String {
-        guard let kind, !kind.isEmpty else { return "limit" }
-        let lower = kind.lowercased()
-        if lower == "weekly" || lower == "daily" { return lower.prefix(1).uppercased() + lower.dropFirst() }
-        return lower
+    /// Alone: Claude's raw labels ("5h", "weekly"), which `LimitText` shows
+    /// as "Session" / "Weekly". With a group: its first word plus the short
+    /// window, "Gemini 5h" / "Claude Wk".
+    private static func windowLabel(_ kind: String?, group: String?) -> String {
+        let lower = kind?.lowercased() ?? ""
+        guard let group else {
+            switch lower {
+            case "week": return "weekly"
+            case "day": return "daily"
+            case "": return "limit"
+            default: return lower
+            }
+        }
+        let short: String
+        switch lower {
+        case "weekly", "week": short = "Wk"
+        case "daily", "day": short = "Day"
+        default: short = lower.isEmpty ? "limit" : lower
+        }
+        let word = group.split(separator: " ").first.map(String.init) ?? group
+        return "\(word) \(short)"
     }
 
     /// "5h" -> 18000, "weekly" -> 604800, "daily" -> 86400, "24h", "7d"; else nil.

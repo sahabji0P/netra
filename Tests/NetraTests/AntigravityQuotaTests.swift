@@ -271,7 +271,7 @@ final class AntigravityQuotaTests: XCTestCase {
         )
 
         XCTAssertEqual(runs.value, 1)
-        XCTAssertEqual(quota.windows.map(\.label), ["Gemini · 5h", "Gemini · Weekly"])
+        XCTAssertEqual(quota.windows.map(\.label), ["5h", "weekly"])
         XCTAssertEqual(Set(box.tokens), ["fresh-synthetic"], "the stale token is never sent")
     }
 
@@ -350,7 +350,7 @@ final class AntigravityQuotaTests: XCTestCase {
             accountKey: nil, now: now
         )
         XCTAssertEqual(quota.planType, "Google AI Pro")
-        XCTAssertEqual(quota.windows.map(\.label), ["Gemini · 5h", "Gemini · Weekly"])
+        XCTAssertEqual(quota.windows.map(\.label), ["5h", "weekly"])
         XCTAssertEqual(quota.windows.map(\.durationSeconds), [18000, 604800])
         XCTAssertEqual(quota.windows[0].usedPercent, 3.119946, accuracy: 0.0001)
         XCTAssertEqual(quota.windows[1].usedPercent, 8.121336, accuracy: 0.0001)
@@ -368,7 +368,7 @@ final class AntigravityQuotaTests: XCTestCase {
            {"window":"5h","resetTime":"2026-12-02T17:31:53Z","remainingFraction":1}]}]}
         """#
         let windows = AntigravityQuotaFetcher.summaryWindows(fromSummary: Data(json.utf8))
-        XCTAssertEqual(windows.map(\.label), ["Gemini · 5h", "Gemini · Weekly", "Claude & GPT · 5h", "Claude & GPT · Weekly"])
+        XCTAssertEqual(windows.map(\.label), ["Gemini 5h", "Gemini Wk", "Claude 5h", "Claude Wk"])
     }
 
     func testSummaryKeepsFirstGroupWhenEverythingIsUntouched() {
@@ -378,7 +378,7 @@ final class AntigravityQuotaTests: XCTestCase {
          {"displayName":"Gemini Models","buckets":[{"window":"5h","resetTime":"2026-12-02T17:31:53Z","remainingFraction":1}]}]}
         """#
         let windows = AntigravityQuotaFetcher.summaryWindows(fromSummary: Data(json.utf8))
-        XCTAssertEqual(windows.map(\.label), ["Gemini · 5h"], "Gemini sorts first, so it is the one kept")
+        XCTAssertEqual(windows.map(\.label), ["5h"], "Gemini sorts first, so it is the one kept")
     }
 
     func testWindowSecondsParsing() {
@@ -411,9 +411,9 @@ final class AntigravityQuotaTests: XCTestCase {
             agent: "antigravity", plan: nil, source: "Reported by Google",
             observedAt: now, windows: quota.windows
         )
-        XCTAssertEqual(MenuBarLabelModel.sessionWindow(limits)?.label, "Gemini · 5h")
-        XCTAssertEqual(MenuBarLabelModel.weeklyWindow(limits)?.label, "Gemini · Weekly")
-        XCTAssertEqual(limits.iconWindows?.top.label, "Gemini · 5h")
-        XCTAssertEqual(limits.iconWindows?.bottom?.label, "Gemini · Weekly")
+        XCTAssertEqual(MenuBarLabelModel.sessionWindow(limits)?.label, "5h")
+        XCTAssertEqual(MenuBarLabelModel.weeklyWindow(limits)?.label, "weekly")
+        XCTAssertEqual(limits.iconWindows?.top.label, "5h")
+        XCTAssertEqual(limits.iconWindows?.bottom?.label, "weekly")
     }
 }

@@ -175,11 +175,11 @@ fn provider_limits_follow_order_and_drop_expired_windows() {
     assert_eq!(antigravity.windows.len(), 2, "expired antigravity window is dropped");
     assert_eq!(antigravity.source, "Reported by Google");
     assert_eq!(antigravity.plan.as_deref(), Some("Pro"));
-    assert_eq!(antigravity.windows[0].label, "Gemini · 5h");
-    assert_eq!(antigravity.windows[1].label, "Gemini · Weekly");
+    assert_eq!(antigravity.windows[0].label, "5h");
+    assert_eq!(antigravity.windows[1].label, "weekly");
     assert_eq!(antigravity.windows[1].duration_seconds, Some(604_800.0));
-    assert_eq!(netra_core::label::session_window(antigravity).unwrap().label, "Gemini · 5h");
-    assert_eq!(netra_core::label::weekly_window(antigravity).unwrap().label, "Gemini · Weekly");
+    assert_eq!(netra_core::label::session_window(antigravity).unwrap().label, "5h");
+    assert_eq!(netra_core::label::weekly_window(antigravity).unwrap().label, "weekly");
 
     let reversed = limits::provider_limits(&snapshot(), &["codex", "claude"], fixture_now());
     assert_eq!(reversed[0].agent, "codex");
