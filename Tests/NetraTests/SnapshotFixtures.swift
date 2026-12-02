@@ -8,13 +8,15 @@ extension UsageSnapshot {
     init(
         fetchedAt: Date, report: CCUnifiedReport, activeBlock: BlockStat?,
         codexQuota: CodexQuota?, claudeQuota: ClaudeQuota?, cursorQuota: CursorQuota? = nil,
+        antigravityQuota: AntigravityQuota? = nil,
         cursorEvents: [CursorUsageEvent] = [], calendar: Calendar = .current
     ) {
         var history = UsageHistory()
         history.record(report, cursorEvents: cursorEvents, calendar: calendar)
         self.init(
             fetchedAt: fetchedAt, daily: history.rows(calendar: calendar), activeBlock: activeBlock,
-            codexQuota: codexQuota, claudeQuota: claudeQuota, cursorQuota: cursorQuota, calendar: calendar
+            codexQuota: codexQuota, claudeQuota: claudeQuota, cursorQuota: cursorQuota,
+            antigravityQuota: antigravityQuota, calendar: calendar
         )
     }
 }

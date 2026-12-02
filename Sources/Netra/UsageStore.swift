@@ -271,6 +271,7 @@ final class UsageStore {
                         return try await CursorUsageEventsFetcher.fetch(cookie: cookie, since: since, until: until)
                     }
                 }
+                let antigravityQuota = await fetchAntigravityQuota(previous: previousSnapshot?.antigravityQuota)
                 let days = await ledger.record(
                     report, cursorEvents: cursorEvents, complete: scan == .complete, engine: engine
                 )
@@ -278,7 +279,8 @@ final class UsageStore {
                 let fresh = await Task.detached {
                     UsageSnapshot(fetchedAt: .now, daily: days,
                                   activeBlock: block, codexQuota: codexQuota,
-                                  claudeQuota: claudeQuota, cursorQuota: cursorQuota)
+                                  claudeQuota: claudeQuota, cursorQuota: cursorQuota,
+                                  antigravityQuota: antigravityQuota)
                 }.value
                 snapshot = fresh
                 state = .fresh
@@ -432,6 +434,23 @@ final class UsageStore {
     /// current account's, once; a tagged one must match.
     private static func sameAccount(_ reading: String?, _ live: String?) -> Bool {
         reading == nil || reading == live
+    }
+
+    private func fetchAntigravityQuota(previous: AntigravityQuota?) async -> AntigravityQuota? {
+        guard preferences.antigravityQuotaEnabled else { return nil }
+        if let previous, Date.now.timeIntervalSince(previous.fetchedAt) < liveQuotaMaxAge {
+            return previous
+        }
+        do {
+            return try await AntigravityQuotaFetcher.fetch()
+        } catch {
+            let currentKey = AntigravityQuotaFetcher.cachedAccountKey()
+            guard let previous,
+                  previous.accountKey == nil || currentKey == nil || previous.accountKey == currentKey else {
+                return nil
+            }
+            return previous
+        }
     }
 
     /// Notices a sign-in change made anywhere (Netra, `/login`, another

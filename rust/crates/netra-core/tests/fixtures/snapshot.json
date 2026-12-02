@@ -44,5 +44,13 @@
     "planType": "Free",
     "fetchedAt": 816461832.2,
     "models": [], "inputTokens": 0, "outputTokens": 0, "cacheCreationTokens": 0, "cacheReadTokens": 0
+  },
+  "antigravityQuota": {
+    "windows": [
+      { "label": "Gemini 3 Pro", "usedPercent": 20, "resetsAt": 816487200, "durationSeconds": 18000 },
+      { "label": "expired", "usedPercent": 95, "resetsAt": 816000000, "durationSeconds": 18000 }
+    ],
+    "planType": "Pro",
+    "fetchedAt": 816461835.0
   }
 }

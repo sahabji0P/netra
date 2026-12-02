@@ -13,7 +13,7 @@ const GROK_WINDOW_LABEL: &str = "Grok Bot";
 /// Provider order when the user has not chosen one (Swift's
 /// `AppPreferences.limitProviders`). The user's custom order is a Swift
 /// preference this crate does not read yet.
-pub const DEFAULT_ORDER: [&str; 4] = ["claude", "codex", "cursor", GROK_BOT_AGENT];
+pub const DEFAULT_ORDER: [&str; 5] = ["claude", "codex", "cursor", GROK_BOT_AGENT, "antigravity"];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProviderLimits {
@@ -66,6 +66,7 @@ pub fn provider_limits(snapshot: &Snapshot, order: &[&str], now: DateTime<Utc>) 
             "codex" => codex(snapshot, now),
             "cursor" => cursor(snapshot, now, false),
             GROK_BOT_AGENT => cursor(snapshot, now, true),
+            "antigravity" => antigravity(snapshot, now),
             _ => None,
         })
         .collect()
@@ -148,6 +149,17 @@ fn cursor(snapshot: &Snapshot, now: DateTime<Utc>, grok: bool) -> Option<Provide
     if !grok {
         limits.plan = quota.plan_type.clone();
     }
+    Some(limits)
+}
+
+fn antigravity(snapshot: &Snapshot, now: DateTime<Utc>) -> Option<ProviderLimits> {
+    let quota = snapshot.antigravity_quota.as_ref()?;
+    let windows = quota.active_windows(now);
+    if windows.is_empty() {
+        return None;
+    }
+    let mut limits = ProviderLimits::new("antigravity", "Reported by Google", Some(quota.fetched_at), windows);
+    limits.plan = quota.plan_type.clone();
     Some(limits)
 }
 

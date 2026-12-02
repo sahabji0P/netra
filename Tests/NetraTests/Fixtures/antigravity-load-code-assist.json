@@ -1,0 +1,38 @@
+{
+  "currentTier": {
+    "id": "standard-tier",
+    "name": "Antigravity",
+    "description": "Synthetic tier",
+    "privacyNotice": {
+      "showNotice": false,
+      "noticeText": ""
+    },
+    "upgradeSubscriptionUri": "https://example.invalid/upgrade",
+    "upgradeSubscriptionText": "Upgrade",
+    "upgradeSubscriptionType": "GOOGLE_ONE_AI"
+  },
+  "allowedTiers": [
+    {
+      "id": "standard-tier",
+      "name": "Antigravity",
+      "description": "Synthetic tier",
+      "privacyNotice": {
+        "showNotice": false,
+        "noticeText": ""
+      },
+      "isDefault": true
+    }
+  ],
+  "cloudaicompanionProject": "synthetic-project-000",
+  "gcpManaged": false,
+  "upgradeSubscriptionUri": "https://example.invalid/upgrade",
+  "paidTier": {
+    "id": "g1-pro-tier",
+    "name": "Google AI Pro",
+    "description": "Synthetic paid tier",
+    "privacyNotice": {
+      "showNotice": false,
+      "noticeText": ""
+    }
+  }
+}

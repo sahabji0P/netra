@@ -73,6 +73,7 @@ final class AppPreferences {
         static let defaultPeriod = "preferences.popover.defaultPeriod"
         static let claudeQuotaEnabled = "preferences.limits.claudeQuotaEnabled"
         static let cursorUsageEnabled = "preferences.limits.cursorUsageEnabled"
+        static let antigravityQuotaEnabled = "preferences.limits.antigravityQuotaEnabled"
         static let confettiOnReset = "preferences.celebrate.confettiOnReset"
         static let notchIslandEnabled = "preferences.island.enabled"
         static let dailyTokenAlertEnabled = "preferences.alerts.dailyTokens.enabled"
@@ -168,7 +169,7 @@ final class AppPreferences {
         didSet { defaults.set(defaultPeriod.rawValue, forKey: Key.defaultPeriod) }
     }
 
-    nonisolated static let limitProviders = ["claude", "codex", "cursor", CursorUsageEvents.grokBotAgent]
+    nonisolated static let limitProviders = ["claude", "codex", "cursor", CursorUsageEvents.grokBotAgent, "antigravity"]
 
     /// Known limit providers in the user's order.
     var orderedLimitProviders: [String] {
@@ -197,6 +198,12 @@ final class AppPreferences {
     /// change.
     var cursorUsageEnabled: Bool {
         didSet { defaults.set(cursorUsageEnabled, forKey: Key.cursorUsageEnabled) }
+    }
+    /// Query Antigravity's Cloud Code quota API using the OAuth token agy saved
+    /// in the macOS Keychain (agy is asked to refresh it when expired). On by
+    /// default; an explicit false stays false.
+    var antigravityQuotaEnabled: Bool {
+        didSet { defaults.set(antigravityQuotaEnabled, forKey: Key.antigravityQuotaEnabled) }
     }
     /// Celebrate with a confetti burst in the popover when a weekly or monthly
     /// subscription window resets — fresh capacity is worth a little moment.
@@ -287,6 +294,7 @@ final class AppPreferences {
             .flatMap(PeriodTab.init(rawValue:)) ?? .today
         claudeQuotaEnabled = defaults.object(forKey: Key.claudeQuotaEnabled) as? Bool ?? false
         cursorUsageEnabled = defaults.object(forKey: Key.cursorUsageEnabled) as? Bool ?? false
+        antigravityQuotaEnabled = defaults.object(forKey: Key.antigravityQuotaEnabled) as? Bool ?? true
         confettiOnReset = defaults.object(forKey: Key.confettiOnReset) as? Bool ?? true
         notchIslandEnabled = defaults.object(forKey: Key.notchIslandEnabled) as? Bool ?? true
         websitePublishEnabled = defaults.object(forKey: Key.websitePublishEnabled) as? Bool ?? false

@@ -2,6 +2,12 @@
   "engine": "20.0.0-synthetic",
   "completeScanAt": 816400000,
   "days": {
+    "2026-11-01": [
+      {
+        "name": "antigravity", "cost": 0, "totalTokens": 500, "inputTokens": 300, "outputTokens": 200,
+        "cacheCreationTokens": 0, "cacheReadTokens": 0, "models": []
+      }
+    ],
     "2026-11-13": [
       {
         "name": "claude", "cost": 10.5, "totalTokens": 1000, "inputTokens": 100, "outputTokens": 50,

@@ -49,7 +49,7 @@ missing optional keys mean "not available".
     "menuBarItems": ["todayCost"],    // ordered; any of the item ids below
     "menuBarStyle": "plain",          // "plain" | "pill" | "outline"
     "menuBarTint": "mono",            // "mono" | "provider" | "status"
-    "menuBarLimitSource": "closest",  // "closest" or an agent name ("claude", "codex", "cursor", "cursor-grok-bot")
+    "menuBarLimitSource": "closest",  // "closest" or an agent name ("claude", "codex", "cursor", "cursor-grok-bot", "antigravity")
     "menuBarCompact": false,          // smaller text, tighter padding
     // Popover
     "showsLimits": true,
@@ -62,9 +62,10 @@ missing optional keys mean "not available".
     "barsShowRemaining": false,
     "resetTimeStyle": "countdown",    // "countdown" | "clock"
     "showsPace": true,
-    "limitProviderOrder": ["claude", "codex", "cursor", "cursor-grok-bot"],  // always the full effective order
+    "limitProviderOrder": ["claude", "codex", "cursor", "cursor-grok-bot", "antigravity"],  // always the full effective order
     "claudeQuotaEnabled": false,
     "cursorUsageEnabled": false,
+    "antigravityQuotaEnabled": true,
     // General
     "confettiOnReset": true,
     "notchIslandEnabled": true,
@@ -137,7 +138,7 @@ id when the file carries none); an expired file is reported as failed too.
 
 | command | args | effect |
 | --- | --- | --- |
-| `preference.set` | `key`, `value` | Sets one key of `preferences` above. Type and range are validated; side effects are applied by the Swift app (enabling `claudeQuotaEnabled` authorizes the Keychain read, `cursorUsageEnabled` refreshes, website keys reconfigure the publisher). |
+| `preference.set` | `key`, `value` | Sets one key of `preferences` above. Type and range are validated; side effects are applied by the Swift app (enabling `claudeQuotaEnabled` authorizes the Keychain read, `cursorUsageEnabled` / `antigravityQuotaEnabled` refresh, website keys reconfigure the publisher). |
 | `limits.move` | `provider`, `offset` (-1 or 1) | Moves a provider in the limit order. |
 | `provider.setVisible` | `provider`, `visible` | Shows or hides a provider in the popover. |
 | `refresh` | | Refreshes usage and limits now. |

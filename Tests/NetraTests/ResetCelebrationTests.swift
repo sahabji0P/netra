@@ -114,4 +114,33 @@ final class ResetCelebrationTests: XCTestCase {
             reset
         )
     }
+
+    func testAntigravityFirstSightingIsSilentAndRolloverCelebrates() throws {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let firstReset = now.addingTimeInterval(3600)
+        let antigravity = AntigravityQuota(
+            windows: [QuotaWindow(label: "Gemini", usedPercent: 40, resetsAt: firstReset)],
+            planType: "Google AI Pro", fetchedAt: now, accountKey: "acct-ag-1"
+        )
+        let snapshot = UsageSnapshot(
+            fetchedAt: now, report: CCUnifiedReport(daily: [], weekly: [], monthly: []),
+            activeBlock: nil, codexQuota: nil, claudeQuota: nil, antigravityQuota: antigravity
+        )
+        let windows = snapshot.celebratableWindows()
+        XCTAssertEqual(windows.map(\.key), ["antigravity#acct-ag-1:Gemini"])
+
+        let (firstCelebration, ack) = ResetCelebrationDetector.evaluate(
+            windows: windows, acknowledged: [:], now: now
+        )
+        XCTAssertNil(firstCelebration, "first sighting of antigravity window must be silent")
+
+        let rolledNow = firstReset.addingTimeInterval(60)
+        let nextReset = rolledNow.addingTimeInterval(5 * 3600)
+        let (rollover, _) = ResetCelebrationDetector.evaluate(
+            windows: [ResetWindow(key: "antigravity#acct-ag-1:Gemini", provider: "antigravity", resetsAt: nextReset)],
+            acknowledged: ack,
+            now: rolledNow
+        )
+        XCTAssertEqual(rollover?.title, "Antigravity limit reset")
+    }
 }
