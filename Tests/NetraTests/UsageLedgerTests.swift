@@ -50,6 +50,15 @@ final class UsageLedgerTests: XCTestCase {
         XCTAssertEqual(history.days["2026-09-11"]?.first?.totalTokens, 50)
     }
 
+    func testAntigravityDaySurvivesLowerTokenReading() {
+        var history = UsageHistory()
+        history.record(day: "2026-12-01", agents: [agent("antigravity", tokens: 1_000, cost: 4, model: "gemini-2.5-pro")])
+        history.record(day: "2026-12-01", agents: [agent("antigravity", tokens: 300, cost: 1.2, model: "gemini-2.5-pro")])
+        XCTAssertEqual(history.days["2026-12-01"]?.first?.name, "antigravity")
+        XCTAssertEqual(history.days["2026-12-01"]?.first?.totalTokens, 1_000)
+        XCTAssertEqual(history.days["2026-12-01"]?.first?.cost, 4)
+    }
+
     func testGrowthAndRepricingReplaceTheRecordedEntry() {
         var history = UsageHistory()
         history.record(day: "2026-09-10", agents: [agent("claude", tokens: 1_000, cost: 0)])

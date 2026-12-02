@@ -91,6 +91,10 @@ actor CCUsageClient {
         let process = Process()
         process.executableURL = binary
         process.arguments = arguments + PricingOverrides.arguments
+        let envOverrides = AntigravityDataDirs.environmentOverride()
+        if !envOverrides.isEmpty {
+            process.environment = ProcessInfo.processInfo.environment.merging(envOverrides) { _, new in new }
+        }
 
         let stdout = Pipe()
         let stderr = Pipe()
