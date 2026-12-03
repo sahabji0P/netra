@@ -431,6 +431,14 @@ final class UsageStore {
         await refresh()
     }
 
+    /// The user turned Antigravity limits on: run agy now rather than when
+    /// the last attempt's spacing runs out.
+    func refreshAntigravityQuota() async {
+        await refreshTask?.value
+        antigravityAttemptedAt = nil
+        await refresh()
+    }
+
     /// A reading saved before readings were tagged (nil) is taken as the
     /// current account's, once; a tagged one must match.
     private static func sameAccount(_ reading: String?, _ live: String?) -> Bool {
@@ -438,10 +446,7 @@ final class UsageStore {
     }
 
     private func fetchAntigravityQuota(previous: AntigravityQuota?) async -> AntigravityQuota? {
-        guard preferences.antigravityQuotaEnabled else {
-            antigravityAttemptedAt = nil
-            return nil
-        }
+        guard preferences.antigravityQuotaEnabled else { return nil }
         // Attempts are spaced whether or not they succeed, so a signed-out
         // or hung agy is not re-run (up to its timeout) on every refresh.
         if let attempted = antigravityAttemptedAt,
