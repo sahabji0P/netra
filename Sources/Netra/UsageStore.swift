@@ -64,6 +64,7 @@ final class UsageStore {
     private let blockMaxAge: TimeInterval = 5 * 60
     private var blockFetchedAt: Date?
     private var codexLiveAttemptedAt: Date?
+    private var antigravityAttemptedAt: Date?
     private let cursorEventStore = CursorEventStore()
     private let ledger: UsageLedger
     private let feedFile: UsageFeedFile
@@ -437,10 +438,17 @@ final class UsageStore {
     }
 
     private func fetchAntigravityQuota(previous: AntigravityQuota?) async -> AntigravityQuota? {
-        guard preferences.antigravityQuotaEnabled else { return nil }
-        if let previous, Date.now.timeIntervalSince(previous.fetchedAt) < liveQuotaMaxAge {
+        guard preferences.antigravityQuotaEnabled else {
+            antigravityAttemptedAt = nil
+            return nil
+        }
+        // Attempts are spaced whether or not they succeed, so a signed-out
+        // or hung agy is not re-run (up to its timeout) on every refresh.
+        if let attempted = antigravityAttemptedAt,
+           Date.now.timeIntervalSince(attempted) < liveQuotaMaxAge {
             return previous
         }
+        antigravityAttemptedAt = .now
         do {
             return try await AntigravityQuotaFetcher.fetch()
         } catch {
