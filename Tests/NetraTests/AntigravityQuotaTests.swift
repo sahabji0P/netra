@@ -28,7 +28,7 @@ final class AntigravityQuotaTests: XCTestCase {
     func testTimedOutChildThatIgnoresTermIsKilled() throws {
         let started = Date.now
         let result = try ProcessRunner.run(
-            "/usr/bin/perl", ["-e", "$| = 1; $SIG{TERM} = 'IGNORE'; print \"$$\\n\"; sleep 60"], timeout: 0.5
+            "/usr/bin/perl", ["-e", "$| = 1; $SIG{TERM} = 'IGNORE'; print \"$$\\n\"; sleep 60"], timeout: 2
         )
         XCTAssertTrue(result.timedOut)
         XCTAssertLessThan(Date.now.timeIntervalSince(started), 10)
