@@ -164,17 +164,14 @@ means Netra reads nothing from Cursor.
 **Antigravity** usage from the `agy` CLI and T3 Code (`antigravity-acp`
 conversations under `~/.t3/userdata/providers/antigravity` or `$T3CODE_HOME`)
 is included in your usage totals automatically. **Antigravity limits** are on
-by default (Settings turns them off): Netra reads the `agy` OAuth token from the
-macOS Keychain (service `"gemini"`, account `"antigravity"`) via
-`/usr/bin/security` and queries Google's Cloud Code internal API, which Google
-does not document, for the 5-hour and weekly limit of each model group (`retrieveUserQuotaSummary`; groups you have not used yet stay hidden) and the tier. The token lasts about an hour and
-only `agy` refreshes it, so when it has expired Netra runs `agy models` (found
-in `~/.local/bin`, Homebrew paths, or `NETRA_AGY`; at most once every 10
-minutes, 20 second timeout) to let agy refresh its own sign-in, then reads the
-Keychain again. Netra never calls Google's token endpoint itself, and it hashes
-the account email rather than storing it. If agy is missing or signed out,
-limits keep their last reading. Turning the setting off means Netra reads
-nothing from the Keychain or Google and never runs agy.
+by default (Settings turns them off): Netra runs the Antigravity CLI's own
+`agy usage --json` (found in `~/.local/bin`, Homebrew paths, or `NETRA_AGY`;
+30 second timeout) and shows the 5-hour and weekly limit of each model group
+(groups you have not used yet stay hidden). This needs agy 1.5.22 or newer.
+Netra never reads agy's Keychain sign-in and never calls Google itself; agy
+refreshes its own sign-in. If agy is missing, too old, or signed out, limits
+keep their last reading. Turning the setting off means Netra never runs agy
+for limits.
 
 Subscriptions: Codex limits are provider-reported from local rollout data. Claude
 limits are Anthropic's real percentages, read from the response Claude Code
@@ -468,7 +465,7 @@ pinned version deliberately.
   - `UsageLedger.swift` — the recorded per-day usage history and the rule for how much of the logs each refresh reads
   - `CursorUsageEvents.swift` — Cursor usage-event parsing, paged fetch, and the incremental on-disk store
   - `CursorUsageFetcher.swift` — Cursor cycle tokens, API-rate value, and quota windows
-  - `AntigravityDataDirs.swift` / `AntigravityQuotaFetcher.swift` — Antigravity `agy` / T3 Code `antigravity-acp` log discovery and opt-in Cloud Code quota fetcher
+  - `AntigravityDataDirs.swift` / `AntigravityQuotaFetcher.swift` — Antigravity `agy` / T3 Code `antigravity-acp` log discovery and the `agy usage --json` limits reader
   - `DashboardBridge.swift` / `DashboardState.swift` / `DashboardCommand.swift` / `DashboardLauncher.swift` — the bridge to the main window: the state file, the command inbox, and opening it
   - `MenuBarLabel.swift` — draws the customizable menu-bar label
   - `AppPreferences.swift` / `UsageAlerts.swift` — persisted display choices and threshold notifications

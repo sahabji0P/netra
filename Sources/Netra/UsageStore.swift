@@ -444,11 +444,6 @@ final class UsageStore {
         do {
             return try await AntigravityQuotaFetcher.fetch()
         } catch {
-            let currentKey = AntigravityQuotaFetcher.cachedAccountKey()
-            guard let previous,
-                  previous.accountKey == nil || currentKey == nil || previous.accountKey == currentKey else {
-                return nil
-            }
             return previous
         }
     }

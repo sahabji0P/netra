@@ -42,10 +42,8 @@ instructions.
   dashboard API; events are synced incrementally into Netra's app-support
   folder. Antigravity log discovery combines `ccusage`'s default paths with T3
   Code's `antigravity-acp` directories via `ANTIGRAVITY_DATA_DIR`, and
-  `AntigravityQuotaFetcher` reads the Keychain item with service `gemini` and
-  account `antigravity` (`QuietSecurityRead`), and queries Google's Cloud Code
-  internal API with it (`:retrieveUserQuotaSummary` gives each model group's 5-hour and weekly windows, with `:fetchAvailableModels` as the fallback). When the token is expired it runs the agy CLI's own
-  `models` command (throttled to once per 10 minutes) so agy refreshes it. `JSONValue.swift` holds the shared
+  `AntigravityQuotaFetcher` runs the agy CLI's own `agy usage --json` (agy
+  1.5.22+) and maps each model group's 5-hour and weekly windows. `JSONValue.swift` holds the shared
   lenient JSON/ISO-date readers.
 - `LimitSummary.swift` normalizes every provider's limit windows (and the
   pace/reset text rules) for both the popover and the menu-bar icon.
@@ -133,13 +131,12 @@ instructions.
   - Always capture the live sign-in into the vault immediately before switching
     away, and never install a vault copy over the account that is already live:
     refresh tokens rotate, and a stale copy is a dead sign-in.
-  - Netra never calls Anthropic's OAuth token endpoint or Google's OAuth token
-    endpoint (for Antigravity). Parked Claude accounts show their last known
-    limits (a still-valid access token may be used for the usage endpoint only).
-    An expired Antigravity token is refreshed only by running the agy CLI's own
-    `models` command (at most once per 10 minutes, 20 second timeout, output
-    discarded) and re-reading the Keychain; if agy is missing or still signed
-    out, the fetch fails cleanly. Parked Codex
+  - Netra never calls Anthropic's OAuth token endpoint. Parked Claude accounts
+    show their last known limits (a still-valid access token may be used for
+    the usage endpoint only). For Antigravity, Netra never reads agy's Keychain
+    item and never calls Google: limits come from the agy CLI's official
+    `agy usage --json` (needs agy 1.5.22+; 30 second timeout; agy refreshes its
+    own sign-in), and a failed run keeps the previous reading. Parked Codex
     accounts may be read by running the
     Codex CLI's own `codex app-server` in a private temporary `CODEX_HOME`;
     tokens it rotates go straight back into the vault.

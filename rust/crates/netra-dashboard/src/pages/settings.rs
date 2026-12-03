@@ -510,9 +510,8 @@ impl SettingsPage {
                 theme,
                 "Antigravity limits",
                 Some(
-                    "Reads the sign-in the agy CLI saved in your Keychain (asking agy to refresh it when \
-                     it has expired) and asks Google's Cloud Code API for your model quota. Google does \
-                     not document this, so it can stop working. On by default."
+                    "Runs `agy usage` from the Antigravity CLI (agy 1.5.22 or newer) for your \
+                     5-hour and weekly model limits. Netra never reads agy's sign-in. On by default."
                         .into(),
                 ),
                 self.switch(theme, "antigravityQuotaEnabled", p.bool("antigravityQuotaEnabled", true), cx),
