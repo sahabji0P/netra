@@ -210,6 +210,18 @@ fn codex_tolerates_unknown_source_and_counts_banked_resets() {
 }
 
 #[test]
+fn antigravity_undated_window_expires_after_an_hour() {
+    let quota: netra_core::snapshot::AntigravityQuota = serde_json::from_value(serde_json::json!({
+        "windows": [{ "label": "5h", "usedPercent": 10 }],
+        "fetchedAt": 816461835.0
+    }))
+    .expect("antigravity quota decodes");
+    let fetched = from_apple_seconds(816_461_835.0).unwrap();
+    assert_eq!(quota.active_windows(fetched + Duration::minutes(30)).len(), 1);
+    assert!(quota.active_windows(fetched + Duration::hours(2)).is_empty(), "matches Swift's one-hour rule");
+}
+
+#[test]
 fn grok_bot_window_becomes_its_own_provider() {
     let limits = limits::provider_limits(&snapshot(), &["cursor", "cursor-grok-bot"], fixture_now());
     assert_eq!(limits[0].windows.iter().map(|w| w.label.as_str()).collect::<Vec<_>>(), ["included usage"]);

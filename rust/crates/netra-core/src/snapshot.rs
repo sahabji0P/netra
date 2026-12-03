@@ -234,8 +234,17 @@ pub struct AntigravityQuota {
 }
 
 impl AntigravityQuota {
+    /// Windows that have not reset yet; undated ones only while fresh, as in
+    /// Swift's `AntigravityQuota.activeWindows`.
     pub fn active_windows(&self, now: DateTime<Utc>) -> Vec<QuotaWindow> {
-        self.windows.iter().filter(|w| w.resets_at.is_none_or(|r| r > now)).cloned().collect()
+        self.windows
+            .iter()
+            .filter(|w| match w.resets_at {
+                Some(reset) => reset > now,
+                None => seconds_between(self.fetched_at, now) <= UNDATED_WINDOW_FRESHNESS,
+            })
+            .cloned()
+            .collect()
     }
 }
 
