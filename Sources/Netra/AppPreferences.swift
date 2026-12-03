@@ -199,9 +199,9 @@ final class AppPreferences {
     var cursorUsageEnabled: Bool {
         didSet { defaults.set(cursorUsageEnabled, forKey: Key.cursorUsageEnabled) }
     }
-    /// Query Antigravity's Cloud Code quota API using the OAuth token agy saved
-    /// in the macOS Keychain (agy is asked to refresh it when expired). On by
-    /// default; an explicit false stays false.
+    /// Read Antigravity limits by running the agy CLI's own
+    /// `agy usage --json`; Netra never touches agy's sign-in. On by default;
+    /// an explicit false stays false.
     var antigravityQuotaEnabled: Bool {
         didSet { defaults.set(antigravityQuotaEnabled, forKey: Key.antigravityQuotaEnabled) }
     }

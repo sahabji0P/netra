@@ -461,7 +461,8 @@ struct CursorQuota: Codable, Sendable {
     }
 }
 
-/// Antigravity quota windows as reported by Google's Cloud Code internal API.
+/// Antigravity quota windows as reported by `agy usage --json`. `planType`
+/// and `accountKey` are no longer set; they stay so older snapshots decode.
 struct AntigravityQuota: Codable, Equatable, Sendable {
     var windows: [QuotaWindow]
     var planType: String?
