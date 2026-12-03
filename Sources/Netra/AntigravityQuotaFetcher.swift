@@ -11,6 +11,9 @@ enum AntigravityQuotaError: Error, Equatable {
 /// item and never calls Google; agy refreshes its own sign-in.
 enum AntigravityQuotaFetcher {
     static let timeout: TimeInterval = 30
+    /// `--log-file` goes before the subcommand: without it every refresh
+    /// would leave a log file in agy's own `~/.gemini/antigravity-cli/log`.
+    static let arguments = ["--log-file", "/dev/null", "usage", "--json"]
 
     /// Runs `agy usage --json` and returns its stdout; throws on a missing
     /// binary, a non-zero exit or a timeout. Injectable so tests need no agy.
@@ -22,7 +25,7 @@ enum AntigravityQuotaFetcher {
         return try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .utility).async {
                 do {
-                    let result = try ProcessRunner.run(binary.path, ["usage", "--json"], timeout: timeout)
+                    let result = try ProcessRunner.run(binary.path, arguments, timeout: timeout)
                     guard !result.timedOut, result.status == 0 else { throw AntigravityQuotaError.failed }
                     continuation.resume(returning: result.stdout)
                 } catch {

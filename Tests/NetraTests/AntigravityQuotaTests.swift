@@ -143,4 +143,8 @@ final class AntigravityQuotaTests: XCTestCase {
         XCTAssertEqual(limits.iconWindows?.top.label, "5h")
         XCTAssertEqual(limits.iconWindows?.bottom?.label, "weekly")
     }
+
+    func testRunsUsageWithoutLeavingAgyLogFiles() {
+        XCTAssertEqual(AntigravityQuotaFetcher.arguments, ["--log-file", "/dev/null", "usage", "--json"])
+    }
 }
