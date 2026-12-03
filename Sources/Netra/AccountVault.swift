@@ -63,7 +63,12 @@ enum ProcessRunner {
         let timedOut = finished.wait(timeout: .now() + timeout) == .timedOut
         if timedOut {
             process.terminate()
-            _ = finished.wait(timeout: .now() + 2)
+            // A child that ignores SIGTERM must not outlive its timeout and
+            // pile up across refreshes.
+            if finished.wait(timeout: .now() + 2) == .timedOut, process.isRunning {
+                kill(process.processIdentifier, SIGKILL)
+                _ = finished.wait(timeout: .now() + 1)
+            }
         }
         if capturesOutput {
             // Never block on EOF: a grandchild may still hold the pipe.

@@ -23,6 +23,20 @@ final class AntigravityQuotaTests: XCTestCase {
 
     // MARK: - Mapping
 
+    /// agy runs on a timer, so a child that ignores SIGTERM must still be
+    /// gone once its timeout passes, not pile up across refreshes.
+    func testTimedOutChildThatIgnoresTermIsKilled() throws {
+        let started = Date.now
+        let result = try ProcessRunner.run(
+            "/usr/bin/perl", ["-e", "$| = 1; $SIG{TERM} = 'IGNORE'; print \"$$\\n\"; sleep 60"], timeout: 0.5
+        )
+        XCTAssertTrue(result.timedOut)
+        XCTAssertLessThan(Date.now.timeIntervalSince(started), 10)
+        let pid = try XCTUnwrap(Int32(String(decoding: result.stdout, as: UTF8.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines)))
+        XCTAssertEqual(kill(pid, 0), -1, "the child is gone")
+    }
+
     func testRealCaptureMapsWindowsWithDurationsAndShortWindowFirst() throws {
         let quota = try AntigravityQuotaFetcher.quota(fromUsageOutput: try fixture("agy-usage.json"), now: now)
         XCTAssertNil(quota.planType)
