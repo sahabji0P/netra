@@ -24,6 +24,7 @@ final class AppPreferencesTests: XCTestCase {
         XCTAssertEqual(preferences.dailyTokenAlertThreshold, 1_000_000)
         XCTAssertFalse(preferences.providerLimitAlertEnabled)
         XCTAssertEqual(preferences.providerLimitAlertThreshold, 80)
+        XCTAssertTrue(preferences.antigravityQuotaEnabled)
         XCTAssertEqual(MenuBarDisplayMode.highestProviderLimit.title, "Highest usage indicator")
         XCTAssertEqual(MenuBarDisplayMode.highestProviderLimit.detail, "Percent used of the provider closest to its limit")
     }
@@ -41,6 +42,7 @@ final class AppPreferencesTests: XCTestCase {
         preferences?.dailyTokenAlertThreshold = 2_500_000
         preferences?.providerLimitAlertEnabled = true
         preferences?.providerLimitAlertThreshold = 92
+        preferences?.antigravityQuotaEnabled = true
         preferences = nil
 
         let restored = AppPreferences(defaults: defaults)
@@ -53,6 +55,16 @@ final class AppPreferencesTests: XCTestCase {
         XCTAssertEqual(restored.dailyTokenAlertThreshold, 2_500_000)
         XCTAssertTrue(restored.providerLimitAlertEnabled)
         XCTAssertEqual(restored.providerLimitAlertThreshold, 92)
+        XCTAssertTrue(restored.antigravityQuotaEnabled)
+    }
+
+    func testStoredLimitOrderMissingAntigravityAppendsIt() {
+        let (defaults, suiteName) = isolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        defaults.set(["codex", "claude", "cursor", "cursor-grok-bot"], forKey: "preferences.popover.limitProviderOrder")
+
+        let preferences = AppPreferences(defaults: defaults)
+        XCTAssertEqual(preferences.orderedLimitProviders, ["codex", "claude", "cursor", "cursor-grok-bot", "antigravity"])
     }
 
     func testThresholdsAreClampedBeforePersisting() {

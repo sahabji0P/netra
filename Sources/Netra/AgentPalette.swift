@@ -24,6 +24,7 @@ enum AgentPalette {
         case "cursor": dynamic(light: 0x4A3AA7, dark: 0x9085E9)   // violet
         case "cursor-grok-bot": dynamic(light: 0x8C80D8, dark: 0xC4BDF4) // pale violet: Cursor's Grok Bot
         case "hermes": dynamic(light: 0xE34948, dark: 0xE66767)   // red
+        case "antigravity": dynamic(light: 0x0891B2, dark: 0x22B8D6) // cyan
         default: .systemGray
         }
     }
@@ -54,6 +55,7 @@ enum AgentPalette {
         case "cursor": "Cursor"
         case "cursor-grok-bot": "Cursor Grok Bot"
         case "hermes": "Hermes"
+        case "antigravity": "Antigravity"
         case "droid": "Droid"
         case "amp": "Amp"
         case "goose": "Goose"

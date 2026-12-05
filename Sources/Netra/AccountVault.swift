@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 // MARK: - Running helper tools
 
@@ -62,7 +63,12 @@ enum ProcessRunner {
         let timedOut = finished.wait(timeout: .now() + timeout) == .timedOut
         if timedOut {
             process.terminate()
-            _ = finished.wait(timeout: .now() + 2)
+            // A child that ignores SIGTERM must not outlive its timeout and
+            // pile up across refreshes.
+            if finished.wait(timeout: .now() + 2) == .timedOut, process.isRunning {
+                kill(process.processIdentifier, SIGKILL)
+                _ = finished.wait(timeout: .now() + 1)
+            }
         }
         if capturesOutput {
             // Never block on EOF: a grandchild may still hold the pipe.
@@ -180,6 +186,54 @@ struct SecurityCommandKeychain: SecretStore {
             return bytes
         }
         return Data(text.utf8)
+    }
+}
+
+/// Reads generic-password Keychain items quietly through `/usr/bin/security`
+/// with a short timeout and a per-instance blocked latch so background refreshes
+/// do not repeatedly trigger macOS consent dialogs.
+final class QuietSecurityRead: @unchecked Sendable {
+    /// How long `/usr/bin/security` may take. A read it is trusted for returns
+    /// in milliseconds; anything slower is a dialog waiting for the user.
+    static let defaultTimeout: TimeInterval = 3
+
+    private let blocked = OSAllocatedUnfairLock(initialState: false)
+    private let timeout: TimeInterval
+
+    init(timeout: TimeInterval = QuietSecurityRead.defaultTimeout) {
+        self.timeout = timeout
+    }
+
+    func read(
+        service: String,
+        account: String,
+        allowingPrompt: Bool,
+        reader: (_ service: String, _ account: String, _ timeout: TimeInterval) throws -> Data = QuietSecurityRead.defaultReader
+    ) -> Data? {
+        if !allowingPrompt, blocked.withLock({ $0 }) { return nil }
+        do {
+            let data = try reader(service, account, timeout)
+            blocked.withLock { $0 = false }
+            return data
+        } catch SecretStoreError.unavailable {
+            blocked.withLock { $0 = true }
+            return nil
+        } catch {
+            return nil
+        }
+    }
+
+    static func defaultReader(service: String, account: String, timeout: TimeInterval) throws -> Data {
+        let result = try ProcessRunner.run(
+            SecurityCommandKeychain.tool,
+            ["find-generic-password", "-a", account, "-s", service, "-w"],
+            timeout: timeout
+        )
+        if result.timedOut { throw SecretStoreError.unavailable }
+        guard result.status == 0 else { throw SecretStoreError.failed(result.status) }
+        var text = String(decoding: result.stdout, as: UTF8.self)
+        if text.hasSuffix("\n") { text.removeLast() }
+        return SecurityCommandKeychain.decodeSecret(text)
     }
 }
 

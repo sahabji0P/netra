@@ -272,7 +272,13 @@ impl SettingsPage {
             self.choice(
                 theme,
                 "menuBarLimitSource",
-                &[("closest", "Closest"), ("claude", "Claude"), ("codex", "Codex"), ("cursor", "Cursor")],
+                &[
+                    ("closest", "Closest"),
+                    ("claude", "Claude"),
+                    ("codex", "Codex"),
+                    ("cursor", "Cursor"),
+                    ("antigravity", "Antigravity"),
+                ],
                 &p.string("menuBarLimitSource", "closest"),
                 cx,
             ),
@@ -488,16 +494,28 @@ impl SettingsPage {
     // MARK: Providers
 
     fn providers(&self, theme: &Theme, p: &Preferences, library: &Library, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let connections = panel(theme, "Account connections", Some("Opt-in".into())).child(setting_row(
-            theme,
-            "Cursor usage and limits",
-            Some(
-                "Reads the login Cursor saved on this Mac and asks Cursor's dashboard for your plan limits and \
-                 usage. Cursor does not document this, so it can stop working."
-                    .into(),
-            ),
-            self.switch(theme, "cursorUsageEnabled", p.bool("cursorUsageEnabled", false), cx),
-        ));
+        let connections = panel(theme, "Account connections", Some("Opt-in".into()))
+            .child(setting_row(
+                theme,
+                "Cursor usage and limits",
+                Some(
+                    "Reads the login Cursor saved on this Mac and asks Cursor's dashboard for your plan limits and \
+                     usage. Cursor does not document this, so it can stop working."
+                        .into(),
+                ),
+                self.switch(theme, "cursorUsageEnabled", p.bool("cursorUsageEnabled", false), cx),
+            ))
+            .child(divider(theme))
+            .child(setting_row(
+                theme,
+                "Antigravity limits",
+                Some(
+                    "Runs `agy usage` from the Antigravity CLI (agy 1.5.22 or newer) for your \
+                     5-hour and weekly model limits. Netra never reads agy's sign-in. On by default."
+                        .into(),
+                ),
+                self.switch(theme, "antigravityQuotaEnabled", p.bool("antigravityQuotaEnabled", true), cx),
+            ));
 
         // Everyone seen in the recorded history, biggest first.
         let total = aggregate::selection(&library.rows, UsageRange::NinetyDays, 0, time::today()).total;

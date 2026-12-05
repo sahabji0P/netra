@@ -54,6 +54,7 @@ struct DashboardState: Codable, Equatable, Sendable {
         var limitProviderOrder: [String]
         var claudeQuotaEnabled: Bool
         var cursorUsageEnabled: Bool
+        var antigravityQuotaEnabled: Bool
         var confettiOnReset: Bool
         var notchIslandEnabled: Bool
         var dailyTokenAlertEnabled: Bool
@@ -173,6 +174,7 @@ extension DashboardState.Preferences {
         limitProviderOrder = preferences.orderedLimitProviders
         claudeQuotaEnabled = preferences.claudeQuotaEnabled
         cursorUsageEnabled = preferences.cursorUsageEnabled
+        antigravityQuotaEnabled = preferences.antigravityQuotaEnabled
         confettiOnReset = preferences.confettiOnReset
         notchIslandEnabled = preferences.notchIslandEnabled
         dailyTokenAlertEnabled = preferences.dailyTokenAlertEnabled

@@ -32,6 +32,7 @@ pub fn color(agent: &str) -> Swatch {
         "copilot" => swatch(0x008300, 0x008300),         // green
         "cursor" => swatch(0x4A3AA7, 0x9085E9),          // violet
         "cursor-grok-bot" => swatch(0x8C80D8, 0xC4BDF4), // pale violet
+        "antigravity" => swatch(0x0891B2, 0x22B8D6),     // cyan
         "hermes" => swatch(0xE34948, 0xE66767),          // red
         _ => NEUTRAL,
     }
@@ -47,6 +48,7 @@ pub fn display_name(agent: &str) -> String {
         "copilot" => "Copilot CLI",
         "cursor" => "Cursor",
         "cursor-grok-bot" => "Cursor Grok Bot",
+        "antigravity" => "Antigravity",
         "hermes" => "Hermes",
         "droid" => "Droid",
         "amp" => "Amp",

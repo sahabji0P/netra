@@ -461,6 +461,44 @@ struct CursorQuota: Codable, Sendable {
     }
 }
 
+/// Antigravity quota windows as reported by `agy usage --json`. `planType`
+/// and `accountKey` are no longer set; they stay so older snapshots decode.
+struct AntigravityQuota: Codable, Equatable, Sendable {
+    var windows: [QuotaWindow]
+    var planType: String?
+    var fetchedAt: Date
+    var accountKey: String?
+
+    init(windows: [QuotaWindow], planType: String? = nil, fetchedAt: Date, accountKey: String? = nil) {
+        self.windows = windows
+        self.planType = planType
+        self.fetchedAt = fetchedAt
+        self.accountKey = accountKey
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case windows, planType, fetchedAt, accountKey
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        windows = try values.decodeIfPresent([QuotaWindow].self, forKey: .windows) ?? []
+        planType = try values.decodeIfPresent(String.self, forKey: .planType)
+        fetchedAt = try values.decodeIfPresent(Date.self, forKey: .fetchedAt) ?? .distantPast
+        accountKey = try values.decodeIfPresent(String.self, forKey: .accountKey)
+    }
+
+    func activeWindows(now: Date = .now) -> [QuotaWindow] {
+        let undatedWindowFreshness: TimeInterval = 60 * 60
+        return windows.filter { window in
+            if let resetsAt = window.resetsAt { return resetsAt > now }
+            return now.timeIntervalSince(fetchedAt) <= undatedWindowFreshness
+        }
+    }
+
+    var hasDisplayableData: Bool { !windows.isEmpty }
+}
+
 /// The active 5-hour billing block, estimated locally by ccusage from agent
 /// logs. "Limit" is the user's own historical peak block, not a provider quota.
 struct BlockStat: Codable, Sendable {
@@ -501,17 +539,20 @@ struct UsageSnapshot: Codable, Sendable {
     var codexQuota: CodexQuota?
     var claudeQuota: ClaudeQuota?
     var cursorQuota: CursorQuota?
+    var antigravityQuota: AntigravityQuota?
 
     /// Weeks and months are summed from `daily`, so every tab reads the same
     /// recorded history whatever span the latest scan covered.
     init(fetchedAt: Date, daily: [PeriodRow], activeBlock: BlockStat?,
          codexQuota: CodexQuota?, claudeQuota: ClaudeQuota?, cursorQuota: CursorQuota? = nil,
+         antigravityQuota: AntigravityQuota? = nil,
          calendar: Calendar = .current) {
         self.fetchedAt = fetchedAt
         self.activeBlock = activeBlock
         self.codexQuota = codexQuota
         self.claudeQuota = claudeQuota
         self.cursorQuota = cursorQuota
+        self.antigravityQuota = antigravityQuota
 
         let keys = PeriodKeys.keyer(calendar)
         func totals(by period: (Date) -> (key: String, date: Date)) -> [PeriodRow] {
@@ -535,6 +576,7 @@ struct UsageSnapshot: Codable, Sendable {
         UsageSnapshot(
             fetchedAt: fetchedAt, daily: days, activeBlock: activeBlock,
             codexQuota: codexQuota, claudeQuota: claudeQuota, cursorQuota: cursorQuota,
+            antigravityQuota: antigravityQuota,
             calendar: calendar
         )
     }

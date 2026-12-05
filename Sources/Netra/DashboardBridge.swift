@@ -418,6 +418,10 @@ final class DashboardBridge {
             let changed = p.cursorUsageEnabled != value
             p.cursorUsageEnabled = value
             if changed, value { Task { await store.refresh() } }
+        case .antigravityQuotaEnabled(let value):
+            let changed = p.antigravityQuotaEnabled != value
+            p.antigravityQuotaEnabled = value
+            if changed, value { Task { await store.refreshAntigravityQuota() } }
         case .confettiOnReset(let value): p.confettiOnReset = value
         case .notchIslandEnabled(let value): p.notchIslandEnabled = value
         case .dailyTokenAlertEnabled(let value): p.dailyTokenAlertEnabled = value

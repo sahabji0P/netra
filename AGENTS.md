@@ -34,18 +34,23 @@ instructions.
   and the `UsageLedger` actor persists it. Every snapshot is built from it.
 - `ClaudeQuotaFetcher.swift`, `ClaudeCachedQuotaReader.swift`,
   `CodexQuotaReader.swift`, `CursorUsageFetcher.swift`,
-  `CursorUsageEvents.swift`, and `PricingOverrides.swift` adapt secondary or
+  `CursorUsageEvents.swift`, `AntigravityDataDirs.swift`,
+  `AntigravityQuotaFetcher.swift`, and `PricingOverrides.swift` adapt secondary or
   unstable external contracts. Codex limits come live from `codex app-server`
   (`account/rateLimits/read`) with session rollouts as the fallback. Cursor
   limits, cycle totals, and per-event history come from Cursor's undocumented
   dashboard API; events are synced incrementally into Netra's app-support
-  folder. `JSONValue.swift` holds the shared lenient JSON/ISO-date readers.
+  folder. Antigravity log discovery combines `ccusage`'s default paths with T3
+  Code's `antigravity-acp` directories via `ANTIGRAVITY_DATA_DIR`, and
+  `AntigravityQuotaFetcher` runs the agy CLI's own `agy usage --json` (agy
+  1.5.22+) and maps each model group's 5-hour and weekly windows. `JSONValue.swift` holds the shared
+  lenient JSON/ISO-date readers.
 - `LimitSummary.swift` normalizes every provider's limit windows (and the
   pace/reset text rules) for both the popover and the menu-bar icon.
 - Multi-account switching for Claude Code and Codex lives in the `Account*`
   files: `AccountModels.swift` (roster and identities, no secrets),
   `AccountVault.swift` (Netra's own Keychain items via `/usr/bin/security`,
-  plus the small `ProcessRunner`),
+  `QuietSecurityRead`, plus the small `ProcessRunner`),
   `ClaudeAccountSession.swift` and `CodexAccountSession.swift` (each CLI's live
   sign-in, locks, and swap), `AccountSwitcher.swift` (the serialized actor that
   performs captures, switches, sign-ins, and parked-limit reads), and
@@ -128,7 +133,11 @@ instructions.
     refresh tokens rotate, and a stale copy is a dead sign-in.
   - Netra never calls Anthropic's OAuth token endpoint. Parked Claude accounts
     show their last known limits (a still-valid access token may be used for
-    the usage endpoint only). Parked Codex accounts may be read by running the
+    the usage endpoint only). For Antigravity, Netra never reads agy's Keychain
+    item and never calls Google: limits come from the agy CLI's official
+    `agy usage --json` (needs agy 1.5.22+; 30 second timeout; agy refreshes its
+    own sign-in), and a failed run keeps the previous reading. Parked Codex
+    accounts may be read by running the
     Codex CLI's own `codex app-server` in a private temporary `CODEX_HOME`;
     tokens it rotates go straight back into the vault.
   - Codex: `~/.codex/auth.json` is the whole identity. Write it with a temp file

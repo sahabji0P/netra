@@ -44,5 +44,14 @@
     "planType": "Free",
     "fetchedAt": 816461832.2,
     "models": [], "inputTokens": 0, "outputTokens": 0, "cacheCreationTokens": 0, "cacheReadTokens": 0
+  },
+  "antigravityQuota": {
+    "windows": [
+      { "label": "5h", "usedPercent": 20, "resetsAt": 816487200, "durationSeconds": 18000 },
+      { "label": "weekly", "usedPercent": 8, "resetsAt": 817000000, "durationSeconds": 604800 },
+      { "label": "expired", "usedPercent": 95, "resetsAt": 816000000, "durationSeconds": 18000 }
+    ],
+    "planType": "Pro",
+    "fetchedAt": 816461835.0
   }
 }

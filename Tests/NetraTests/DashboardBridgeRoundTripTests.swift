@@ -92,6 +92,12 @@ final class DashboardBridgeRoundTripTests: XCTestCase {
         XCTAssertFalse(preferences.showsPace)
         XCTAssertEqual(afterSet.preferences.showsPace, false)
 
+        try drop(command("ag", "preference.set", #"{"key": "antigravityQuotaEnabled", "value": true}"#), id: "ag")
+        let afterAg = try await state { $0.results.contains { $0.id == "ag" } }
+        XCTAssertEqual(afterAg.results.last?.ok, true)
+        XCTAssertTrue(preferences.antigravityQuotaEnabled)
+        XCTAssertEqual(afterAg.preferences.antigravityQuotaEnabled, true)
+
         // A change made in Swift reaches the file through observation.
         preferences.menuBarStyle = .outline
         _ = try await state { $0.preferences.menuBarStyle == "outline" }

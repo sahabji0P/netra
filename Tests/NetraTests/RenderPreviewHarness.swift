@@ -24,6 +24,8 @@ final class RenderPreviewHarness: XCTestCase {
         // Exercise the opt-in provider surfaces in the render.
         preferences.cursorUsageEnabled =
             ProcessInfo.processInfo.environment["NETRA_CURSOR_LIVE"] != nil
+        preferences.antigravityQuotaEnabled =
+            ProcessInfo.processInfo.environment["NETRA_ANTIGRAVITY_LIVE"] != nil
         let store = UsageStore(
             preferences: preferences,
             alerts: UsageAlertController(

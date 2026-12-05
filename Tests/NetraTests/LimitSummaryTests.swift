@@ -151,6 +151,37 @@ final class LimitSummaryTests: XCTestCase {
         XCTAssertEqual(snapshot.providerLimits(order: AppPreferences.limitProviders, now: now).map(\.agent), ["cursor"])
     }
 
+    func testAntigravityLimitsDropExpiredWindows() {
+        let antigravity = AntigravityQuota(
+            windows: [
+                QuotaWindow(label: "Claude Sonnet 4.5", usedPercent: 100, resetsAt: now.addingTimeInterval(-60)),
+                QuotaWindow(label: "Gemini", usedPercent: 28, resetsAt: now.addingTimeInterval(3600)),
+            ],
+            planType: "Google AI Pro",
+            fetchedAt: now
+        )
+        let activeSnapshot = UsageSnapshot(
+            fetchedAt: now, report: CCUnifiedReport(daily: [], weekly: [], monthly: []),
+            activeBlock: nil, codexQuota: nil, claudeQuota: nil, antigravityQuota: antigravity
+        )
+        let limits = activeSnapshot.providerLimits(order: AppPreferences.limitProviders, now: now)
+        XCTAssertEqual(limits.map(\.agent), ["antigravity"])
+        XCTAssertEqual(limits[0].windows.map(\.label), ["Gemini"])
+        XCTAssertEqual(limits[0].plan, "Google AI Pro")
+        XCTAssertEqual(limits[0].source, "Reported by Google")
+
+        let allExpired = AntigravityQuota(
+            windows: [QuotaWindow(label: "Gemini", usedPercent: 28, resetsAt: now.addingTimeInterval(-1))],
+            planType: "Google AI Pro",
+            fetchedAt: now
+        )
+        let expiredSnapshot = UsageSnapshot(
+            fetchedAt: now, report: CCUnifiedReport(daily: [], weekly: [], monthly: []),
+            activeBlock: nil, codexQuota: nil, claudeQuota: nil, antigravityQuota: allExpired
+        )
+        XCTAssertTrue(expiredSnapshot.providerLimits(order: AppPreferences.limitProviders, now: now).isEmpty)
+    }
+
     @MainActor
     func testPersonalizationPreferencesPersist() {
         let suite = "NetraTests.LimitPrefs"
@@ -158,7 +189,7 @@ final class LimitSummaryTests: XCTestCase {
         defaults.removePersistentDomain(forName: suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let preferences = AppPreferences(defaults: defaults)
-        XCTAssertEqual(preferences.orderedLimitProviders, ["claude", "codex", "cursor", "cursor-grok-bot"])
+        XCTAssertEqual(preferences.orderedLimitProviders, ["claude", "codex", "cursor", "cursor-grok-bot", "antigravity"])
         preferences.barsShowRemaining = true
         preferences.resetTimeStyle = .clock
         preferences.showsPace = false
@@ -170,6 +201,6 @@ final class LimitSummaryTests: XCTestCase {
         XCTAssertEqual(reloaded.resetTimeStyle, .clock)
         XCTAssertFalse(reloaded.showsPace)
         XCTAssertEqual(reloaded.defaultPeriod, .week)
-        XCTAssertEqual(reloaded.orderedLimitProviders, ["claude", "cursor", "codex", "cursor-grok-bot"])
+        XCTAssertEqual(reloaded.orderedLimitProviders, ["claude", "cursor", "codex", "cursor-grok-bot", "antigravity"])
     }
 }

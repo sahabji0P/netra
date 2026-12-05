@@ -64,6 +64,7 @@ final class UsageStore {
     private let blockMaxAge: TimeInterval = 5 * 60
     private var blockFetchedAt: Date?
     private var codexLiveAttemptedAt: Date?
+    private var antigravityAttemptedAt: Date?
     private let cursorEventStore = CursorEventStore()
     private let ledger: UsageLedger
     private let feedFile: UsageFeedFile
@@ -271,6 +272,7 @@ final class UsageStore {
                         return try await CursorUsageEventsFetcher.fetch(cookie: cookie, since: since, until: until)
                     }
                 }
+                let antigravityQuota = await fetchAntigravityQuota(previous: previousSnapshot?.antigravityQuota)
                 let days = await ledger.record(
                     report, cursorEvents: cursorEvents, complete: scan == .complete, engine: engine
                 )
@@ -278,7 +280,8 @@ final class UsageStore {
                 let fresh = await Task.detached {
                     UsageSnapshot(fetchedAt: .now, daily: days,
                                   activeBlock: block, codexQuota: codexQuota,
-                                  claudeQuota: claudeQuota, cursorQuota: cursorQuota)
+                                  claudeQuota: claudeQuota, cursorQuota: cursorQuota,
+                                  antigravityQuota: antigravityQuota)
                 }.value
                 snapshot = fresh
                 state = .fresh
@@ -428,10 +431,34 @@ final class UsageStore {
         await refresh()
     }
 
+    /// The user turned Antigravity limits on: run agy now rather than when
+    /// the last attempt's spacing runs out.
+    func refreshAntigravityQuota() async {
+        await refreshTask?.value
+        antigravityAttemptedAt = nil
+        await refresh()
+    }
+
     /// A reading saved before readings were tagged (nil) is taken as the
     /// current account's, once; a tagged one must match.
     private static func sameAccount(_ reading: String?, _ live: String?) -> Bool {
         reading == nil || reading == live
+    }
+
+    private func fetchAntigravityQuota(previous: AntigravityQuota?) async -> AntigravityQuota? {
+        guard preferences.antigravityQuotaEnabled else { return nil }
+        // Attempts are spaced whether or not they succeed, so a signed-out
+        // or hung agy is not re-run (up to its timeout) on every refresh.
+        if let attempted = antigravityAttemptedAt,
+           Date.now.timeIntervalSince(attempted) < liveQuotaMaxAge {
+            return previous
+        }
+        antigravityAttemptedAt = .now
+        do {
+            return try await AntigravityQuotaFetcher.fetch()
+        } catch {
+            return previous
+        }
     }
 
     /// Notices a sign-in change made anywhere (Netra, `/login`, another

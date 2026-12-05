@@ -137,15 +137,23 @@ final class PinnedCCUsageTests: XCTestCase {
         return home
     }
 
-    private func runReport(home: URL, extraArguments: [String] = []) throws -> CCUnifiedReport {
+    private func runReport(
+        home: URL,
+        extraArguments: [String] = [],
+        extraEnvironment: [String: String] = [:]
+    ) throws -> CCUnifiedReport {
         let data = try runBinary(home: home, arguments: [
             "daily", "--sections", "daily,weekly,monthly", "--by-agent",
             "--json", "--offline", "--since", "20260901", "--until", "20260930",
-        ] + extraArguments)
+        ] + extraArguments, extraEnvironment: extraEnvironment)
         return try JSONDecoder().decode(CCUnifiedReport.self, from: data)
     }
 
-    private func runBinary(home: URL, arguments: [String]) throws -> Data {
+    private func runBinary(
+        home: URL,
+        arguments: [String],
+        extraEnvironment: [String: String] = [:]
+    ) throws -> Data {
         let process = Process()
         process.executableURL = binary
         process.arguments = arguments
@@ -153,7 +161,7 @@ final class PinnedCCUsageTests: XCTestCase {
             "HOME": home.path,
             "CLAUDE_CONFIG_DIR": home.appendingPathComponent(".claude").path,
             "PATH": "/usr/bin:/bin",
-        ]
+        ].merging(extraEnvironment) { _, new in new }
         let output = Pipe()
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
@@ -227,5 +235,78 @@ final class PinnedCCUsageTests: XCTestCase {
         XCTAssertEqual(claude.outputTokens, 500)
         XCTAssertGreaterThan(claude.totalCost, 0)
         XCTAssertEqual(report.monthly?.first { $0.period == "2026-09" }?.totalTokens, 1_500)
+    }
+
+    func testAntigravityDefaultCLIDirectoryIsCounted() throws {
+        let home = try temporaryHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try populateAntigravityDatabase(at: home.appendingPathComponent(".gemini/antigravity-cli", isDirectory: true))
+
+        let report = try runReport(home: home)
+        let day = try XCTUnwrap(report.daily?.first { $0.period == "2026-09-14" })
+        let antigravity = try XCTUnwrap(day.agents?.first { $0.agent == "antigravity" })
+        XCTAssertEqual(antigravity.inputTokens, 1_000)
+        XCTAssertEqual(antigravity.outputTokens, 500)
+        XCTAssertEqual(antigravity.totalTokens, 1_500)
+        XCTAssertGreaterThan(antigravity.totalCost, 0)
+    }
+
+    func testAntigravityACPDirectoryViaEnvIsCounted() throws {
+        let home = try temporaryHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let acpDir = home.appendingPathComponent(
+            ".t3/userdata/providers/antigravity/hash-a/antigravity-acp",
+            isDirectory: true
+        )
+        try populateAntigravityDatabase(at: acpDir)
+
+        let envOverride = AntigravityDataDirs.environmentOverride(home: home, environment: [:])
+        XCTAssertEqual(envOverride, ["ANTIGRAVITY_DATA_DIR": acpDir.path])
+
+        let report = try runReport(home: home, extraEnvironment: envOverride)
+        let day = try XCTUnwrap(report.daily?.first { $0.period == "2026-09-14" })
+        let antigravity = try XCTUnwrap(day.agents?.first { $0.agent == "antigravity" })
+        XCTAssertEqual(antigravity.inputTokens, 1_000)
+        XCTAssertEqual(antigravity.outputTokens, 500)
+        XCTAssertEqual(antigravity.totalTokens, 1_500)
+    }
+
+    func testAntigravityDefaultDirectoriesMatchCCUsage() throws {
+        for relativePath in AntigravityDataDirs.defaultRelativePaths {
+            let home = try temporaryHome()
+            defer { try? FileManager.default.removeItem(at: home) }
+            try populateAntigravityDatabase(at: home.appendingPathComponent(relativePath, isDirectory: true))
+
+            let report = try runReport(home: home)
+            let day = try XCTUnwrap(
+                report.daily?.first { $0.period == "2026-09-14" },
+                "missing Antigravity usage for default path \(relativePath)"
+            )
+            let antigravity = try XCTUnwrap(
+                day.agents?.first { $0.agent == "antigravity" },
+                "missing antigravity agent for default path \(relativePath)"
+            )
+            XCTAssertEqual(antigravity.totalTokens, 1_500, "unexpected token total for \(relativePath)")
+        }
+    }
+
+    private func populateAntigravityDatabase(at dataDir: URL) throws {
+        let conversations = dataDir.appendingPathComponent("conversations", isDirectory: true)
+        try FileManager.default.createDirectory(at: conversations, withIntermediateDirectories: true)
+        let dbURL = conversations.appendingPathComponent("00000000-0000-4000-8000-000000000001.db")
+        let sql = try XCTUnwrap(Bundle.module.url(
+            forResource: "antigravity-sample.sql", withExtension: nil, subdirectory: "Fixtures"
+        ))
+        let sqlite = Process()
+        sqlite.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+        sqlite.arguments = [dbURL.path]
+        sqlite.standardInput = try FileHandle(forReadingFrom: sql)
+        try sqlite.run()
+        sqlite.waitUntilExit()
+        XCTAssertEqual(sqlite.terminationStatus, 0)
+        try FileManager.default.setAttributes(
+            [.modificationDate: XCTUnwrap(ISODate.parse("2026-09-14T12:00:00Z"))],
+            ofItemAtPath: dbURL.path
+        )
     }
 }

@@ -133,6 +133,9 @@ extension UsageSnapshot {
                 window.label == CursorUsageFetcher.grokWindowLabel ? CursorUsageEvents.grokBotAgent : nil
             }
         }
+        if let antigravity = antigravityQuota {
+            add("antigravity", antigravity.windows, account: antigravity.accountKey)
+        }
         return windows
     }
 }

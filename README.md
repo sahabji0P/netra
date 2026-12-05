@@ -161,6 +161,18 @@ undocumented and can change without notice. A rejected login backs off for
 six hours; a failed sync keeps the last history. Turning the setting off
 means Netra reads nothing from Cursor.
 
+**Antigravity** usage from the `agy` CLI and T3 Code (`antigravity-acp`
+conversations under `~/.t3/userdata/providers/antigravity` or `$T3CODE_HOME`)
+is included in your usage totals automatically. **Antigravity limits** are on
+by default (Settings turns them off): Netra runs the Antigravity CLI's own
+`agy usage --json` (found in `~/.local/bin`, Homebrew paths, or `NETRA_AGY`;
+30 second timeout) and shows the 5-hour and weekly limit of each model group
+(groups you have not used yet stay hidden). This needs agy 1.5.22 or newer.
+Netra never reads agy's Keychain sign-in and never calls Google itself; agy
+refreshes its own sign-in. If agy is missing, too old, or signed out, limits
+keep their last reading. Turning the setting off means Netra never runs agy
+for limits.
+
 Subscriptions: Codex limits are provider-reported from local rollout data. Claude
 limits are Anthropic's real percentages, read from the response Claude Code
 itself caches in `~/.claude.json` — including the model-scoped weekly bucket
@@ -453,6 +465,7 @@ pinned version deliberately.
   - `UsageLedger.swift` — the recorded per-day usage history and the rule for how much of the logs each refresh reads
   - `CursorUsageEvents.swift` — Cursor usage-event parsing, paged fetch, and the incremental on-disk store
   - `CursorUsageFetcher.swift` — Cursor cycle tokens, API-rate value, and quota windows
+  - `AntigravityDataDirs.swift` / `AntigravityQuotaFetcher.swift` — Antigravity `agy` / T3 Code `antigravity-acp` log discovery and the `agy usage --json` limits reader
   - `DashboardBridge.swift` / `DashboardState.swift` / `DashboardCommand.swift` / `DashboardLauncher.swift` — the bridge to the main window: the state file, the command inbox, and opening it
   - `MenuBarLabel.swift` — draws the customizable menu-bar label
   - `AppPreferences.swift` / `UsageAlerts.swift` — persisted display choices and threshold notifications

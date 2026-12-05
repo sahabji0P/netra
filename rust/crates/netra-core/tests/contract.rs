@@ -32,14 +32,14 @@ fn fixture_now() -> DateTime<Utc> {
 fn history_decodes_days_in_order_and_skips_non_day_keys() {
     let rows = history().rows();
     let keys: Vec<&str> = rows.iter().map(|r| r.period.as_str()).collect();
-    assert_eq!(keys, ["2026-11-13", "2026-11-15", "2026-11-16"]);
+    assert_eq!(keys, ["2026-11-01", "2026-11-13", "2026-11-15", "2026-11-16"]);
     assert!(history().complete_scan_at.is_some());
 }
 
 #[test]
 fn row_totals_include_other_but_its_agent_list_does_not() {
     let rows = history().rows();
-    let row = &rows[1];
+    let row = &rows[2];
     assert_eq!(row.cost, 11.0);
     assert_eq!(row.total_tokens, 1150);
     assert_eq!(row.agents.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), ["codex", "claude"]);
@@ -53,7 +53,7 @@ fn row_totals_include_other_but_its_agent_list_does_not() {
 #[test]
 fn missing_token_fields_default_to_zero() {
     let rows = history().rows();
-    let codex = rows[1].agents.iter().find(|a| a.name == "codex").unwrap();
+    let codex = rows[2].agents.iter().find(|a| a.name == "codex").unwrap();
     assert_eq!(codex.cache_creation_tokens, 0);
 }
 
@@ -112,6 +112,8 @@ fn aggregate_merges_agents_and_their_models() {
     let a = claude.models.iter().find(|m| m.name == "claude-test-a").unwrap();
     assert_eq!((a.cost, a.total_tokens), (12.0, 1100));
     assert_eq!(total.agents[0].name, "claude", "most expensive first");
+    let antigravity = total.agents.iter().find(|a| a.name == "antigravity").unwrap();
+    assert_eq!(antigravity.total_tokens, 500);
 }
 
 #[test]
@@ -136,7 +138,7 @@ fn model_rows_infer_provider_when_no_agent_reports_models() {
 #[test]
 fn cache_hit_rate_and_token_parts() {
     let rows = history().rows();
-    let first = &rows[0];
+    let first = &rows[1];
     assert!((aggregate::cache_hit_rate(first) - 800.0 / 950.0).abs() < 1e-12);
     let parts = aggregate::token_parts(first);
     assert_eq!(parts[0], (TokenPart::CacheReads, 800));
@@ -160,7 +162,7 @@ fn snapshot_decodes_dates_from_apple_reference_seconds() {
 fn provider_limits_follow_order_and_drop_expired_windows() {
     let limits = limits::provider_limits(&snapshot(), &limits::DEFAULT_ORDER, fixture_now());
     let agents: Vec<&str> = limits.iter().map(|l| l.agent.as_str()).collect();
-    assert_eq!(agents, ["claude", "codex", "cursor", "cursor-grok-bot"]);
+    assert_eq!(agents, ["claude", "codex", "cursor", "cursor-grok-bot", "antigravity"]);
 
     let claude = &limits[0];
     assert_eq!(claude.windows.len(), 3, "the expired window is gone");
@@ -169,8 +171,25 @@ fn provider_limits_follow_order_and_drop_expired_windows() {
     assert_eq!(claude.note.as_deref(), Some("Extra usage credits used up"));
     assert_eq!(claude.most_constrained().unwrap().label, "weekly · Test");
 
+    let antigravity = &limits[4];
+    assert_eq!(antigravity.windows.len(), 2, "expired antigravity window is dropped");
+    assert_eq!(antigravity.source, "Reported by Google");
+    assert_eq!(antigravity.plan.as_deref(), Some("Pro"));
+    assert_eq!(antigravity.windows[0].label, "5h");
+    assert_eq!(antigravity.windows[1].label, "weekly");
+    assert_eq!(antigravity.windows[1].duration_seconds, Some(604_800.0));
+    assert_eq!(netra_core::label::session_window(antigravity).unwrap().label, "5h");
+    assert_eq!(netra_core::label::weekly_window(antigravity).unwrap().label, "weekly");
+
     let reversed = limits::provider_limits(&snapshot(), &["codex", "claude"], fixture_now());
     assert_eq!(reversed[0].agent, "codex");
+}
+
+#[test]
+fn antigravity_palette_matches_swift() {
+    let swatch = netra_core::palette::color("antigravity");
+    assert_eq!((swatch.light, swatch.dark), (0x0891B2, 0x22B8D6));
+    assert_eq!(netra_core::palette::display_name("antigravity"), "Antigravity");
 }
 
 #[test]
@@ -188,6 +207,18 @@ fn codex_tolerates_unknown_source_and_counts_banked_resets() {
     let later = fixture_now() + Duration::hours(2);
     let codex_later = &limits::provider_limits(&snapshot(), &["codex"], later)[0];
     assert_eq!(codex_later.windows.len(), 1, "undated windows expire after an hour");
+}
+
+#[test]
+fn antigravity_undated_window_expires_after_an_hour() {
+    let quota: netra_core::snapshot::AntigravityQuota = serde_json::from_value(serde_json::json!({
+        "windows": [{ "label": "5h", "usedPercent": 10 }],
+        "fetchedAt": 816461835.0
+    }))
+    .expect("antigravity quota decodes");
+    let fetched = from_apple_seconds(816_461_835.0).unwrap();
+    assert_eq!(quota.active_windows(fetched + Duration::minutes(30)).len(), 1);
+    assert!(quota.active_windows(fetched + Duration::hours(2)).is_empty(), "matches Swift's one-hour rule");
 }
 
 #[test]
@@ -285,6 +316,11 @@ fn the_dashboard_state_reads_preferences_accounts_and_results() {
     assert_eq!(prefs.string("menuBarStyle", "plain"), "pill");
     assert_eq!(prefs.strings("menuBarItems"), ["todayCost", "limitPercent"]);
     assert!(prefs.bool("claudeQuotaEnabled", false));
+    assert!(prefs.bool("antigravityQuotaEnabled", false));
+    assert_eq!(
+        prefs.strings("limitProviderOrder"),
+        ["codex", "claude", "cursor", "cursor-grok-bot", "antigravity"]
+    );
     assert_eq!(prefs.number("providerLimitAlertThreshold", 0.0), 80.0);
     assert!(prefs.bool("notInTheFile", true), "a missing key falls back to the default");
     assert_eq!(prefs.number("aKeyFromANewerNetra", 0.0), 7.0, "unknown keys are carried");

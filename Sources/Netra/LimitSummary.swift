@@ -49,6 +49,7 @@ extension UsageSnapshot {
             case "codex": codexLimits(now: now)
             case "cursor": cursorLimits(now: now)
             case CursorUsageEvents.grokBotAgent: grokBotLimits(now: now)
+            case "antigravity": antigravityLimits(now: now)
             default: nil
             }
         }
@@ -139,6 +140,16 @@ extension UsageSnapshot {
         guard !windows.isEmpty else { return nil }
         return ProviderLimits(
             agent: CursorUsageEvents.grokBotAgent, plan: nil, source: "Reported by Cursor",
+            observedAt: quota.fetchedAt, windows: windows
+        )
+    }
+
+    private func antigravityLimits(now: Date) -> ProviderLimits? {
+        guard let quota = antigravityQuota else { return nil }
+        let windows = quota.activeWindows(now: now)
+        guard !windows.isEmpty else { return nil }
+        return ProviderLimits(
+            agent: "antigravity", plan: quota.planType, source: "Reported by Google",
             observedAt: quota.fetchedAt, windows: windows
         )
     }

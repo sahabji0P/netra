@@ -1,6 +1,7 @@
 //! The parts of `snapshot.json` the dashboard needs: when it was taken, the
 //! active 5-hour block, and each provider's limit windows (Swift
-//! `UsageSnapshot`, `ClaudeQuota`, `CodexQuota`, `CursorQuota`).
+//! `UsageSnapshot`, `ClaudeQuota`, `CodexQuota`, `CursorQuota`,
+//! `AntigravityQuota`).
 //!
 //! Usage totals are *not* read from here: they come from the history file,
 //! which the snapshot's `daily` rows are built from anyway. Unknown fields are
@@ -28,6 +29,8 @@ pub struct Snapshot {
     pub codex_quota: Option<CodexQuota>,
     #[serde(default)]
     pub cursor_quota: Option<CursorQuota>,
+    #[serde(default, rename = "antigravityQuota")]
+    pub antigravity_quota: Option<AntigravityQuota>,
 }
 
 impl Snapshot {
@@ -217,6 +220,31 @@ pub struct CursorQuota {
 impl CursorQuota {
     pub fn active_windows(&self, now: DateTime<Utc>) -> Vec<QuotaWindow> {
         self.windows.iter().filter(|w| w.resets_at.is_none_or(|r| r > now)).cloned().collect()
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AntigravityQuota {
+    pub windows: Vec<QuotaWindow>,
+    #[serde(default)]
+    pub plan_type: Option<String>,
+    #[serde(with = "apple_date")]
+    pub fetched_at: DateTime<Utc>,
+}
+
+impl AntigravityQuota {
+    /// Windows that have not reset yet; undated ones only while fresh, as in
+    /// Swift's `AntigravityQuota.activeWindows`.
+    pub fn active_windows(&self, now: DateTime<Utc>) -> Vec<QuotaWindow> {
+        self.windows
+            .iter()
+            .filter(|w| match w.resets_at {
+                Some(reset) => reset > now,
+                None => seconds_between(self.fetched_at, now) <= UNDATED_WINDOW_FRESHNESS,
+            })
+            .cloned()
+            .collect()
     }
 }
 
