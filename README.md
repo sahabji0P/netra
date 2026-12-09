@@ -474,7 +474,7 @@ pinned version deliberately.
   - `Account*.swift`, `ClaudeAccountSession.swift`, `CodexAccountSession.swift` — multi-account roster, Keychain vault, and the Claude Code / Codex sign-in swap
   - `AccountsViews.swift` — account switcher in the popover
 - `install.sh` — curl installer and `--uninstall` (served from `master` via raw.githubusercontent.com)
-- `ccusage-bin` — pinned ccusage 20.0.51 native arm64 binary (from npm `@ccusage/ccusage-darwin-arm64`)
+- `ccusage-bin` — pinned ccusage 20.1.2 native arm64 binary (from npm `@ccusage/ccusage-darwin-arm64`)
 - `VERSION` — next app-bundle version used by local builds (publishing remains explicit)
 - `fixtures/` — captured real JSON output + benchmark notes
 - `rust/` — the main window: a Rust usage core and the GPUI app over it, nested in `Netra.app` by `scripts/build-app.sh` (see `rust/README.md`)

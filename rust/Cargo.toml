@@ -7,7 +7,7 @@ members = ["crates/netra-core", "crates/netra-dashboard"]
 
 [workspace.package]
 edition = "2024"
-version = "2.1.0"
+version = "2.1.5"
 publish = false
 
 [workspace.dependencies]
