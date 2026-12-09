@@ -175,9 +175,9 @@ final class PinnedCCUsageTests: XCTestCase {
     /// Gateways that answer every response with one message ID and no
     /// request ID: ccusage 20.0.24 counted each response in the unified
     /// report but collapsed them in `blocks`, so the 5h block estimate
-    /// undercounted. Each response must count once, in both reports. The
-    /// placeholder ID has no `msg_` prefix: since 20.0.28 ccusage treats
-    /// `msg_` IDs as real Anthropic IDs (see the content-block test below).
+    /// undercounted. Since 20.1.0, ccusage deduplicates requestless lines
+    /// across `parentUuid` chains until a `user` prompt line separates turns;
+    /// each turn must count once, in both reports.
     func testRequestlessGatewayResponsesCountOnceInReportAndBlocks() throws {
         try assertClaudeFixture("claude-requestless-gateway.jsonl", day: "2026-09-15", countsTokens: 4_500)
     }

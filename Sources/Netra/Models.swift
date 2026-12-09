@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - ccusage JSON DTOs (schema pinned to ccusage 20.0.51 unified report)
+// MARK: - ccusage JSON DTOs (schema pinned to ccusage 20.1.2 unified report)
 
 struct CCUnifiedReport: Decodable {
     var daily: [CCRow]?

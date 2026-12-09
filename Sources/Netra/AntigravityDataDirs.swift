@@ -3,7 +3,7 @@ import Foundation
 /// Resolves Antigravity data directories for ccusage, combining ccusage's
 /// built-in candidate paths with T3 Code's per-provider ACP directories.
 enum AntigravityDataDirs {
-    /// Default candidate directories under `HOME` checked by ccusage 20.0.51.
+    /// Default candidate directories under `HOME` checked by ccusage 20.1.2.
     static let defaultRelativePaths: [String] = [
         ".gemini/antigravity",
         ".gemini/antigravity-cli",

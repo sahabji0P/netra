@@ -47,7 +47,7 @@ actor CCUsageClient {
         }
     }
 
-    /// The pinned binary's version ("20.0.51"), read once. Nil when it
+    /// The pinned binary's version ("20.1.2"), read once. Nil when it
     /// cannot be read; the scan itself then reports the real failure.
     func version() async -> String? {
         if let cachedVersion { return cachedVersion }
